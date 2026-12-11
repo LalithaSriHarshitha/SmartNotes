@@ -77,7 +77,7 @@ Search results are identical: `python evaluate_search.py` gives the same hit rat
 
 ## 5. Tests
 
-35 tests (`pytest`), up from 21. New ones cover:
+35 tests (`pytest`), up from 21; 43 after the sign-up and profile improvements. New ones cover:
 - passwords stored only as hashes; registration rules (duplicate names, case-insensitive, length, each password rule); profile contents; adding the display_name column to an older database; identical errors for wrong password and unknown user
 - notes and search require login (no token, a fake token, the wrong scheme → 401); `/classify` does not
 - logout ends the session
@@ -86,9 +86,9 @@ Search results are identical: `python evaluate_search.py` gives the same hit rat
 - migration from Version 1 JSON: keeps IDs and flags, safe to repeat, never reuses an imported ID
 - the search cache never returns stale results
 
-## Limitations of Version 2 (what Version 3 would add)
+## Limitations of Version 2
 
 - **SQLite allows one writer at a time.** That is fine for tens to about a hundred users: one note write takes milliseconds. A larger service would move to PostgreSQL. The SQL is standard, so mostly the connection code would change.
 - **Single machine.** Several machines would need a shared database (PostgreSQL) and a load balancer. The servers are already stateless, so that step is small.
 - **Not built:** password reset, email verification, rate limiting on login attempts, HTTPS (needed as soon as it is not on localhost), and an admin role.
-- The search cache lives in each process's memory; with N workers each builds its own. A shared cache (e.g. Redis) or stored vectors (pgvector) would be the Version 3 approach.
+- The search cache lives in each process's memory; with N workers each builds its own. A shared cache (e.g. Redis) or stored vectors would fix this; Version 3 stores each note's vector in the database (see VERSION3.md).

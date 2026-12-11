@@ -51,7 +51,7 @@ Every choice below was made on the development set only. The test set was run on
 
 I also tried adding the classifier's category bonus to the semantic score. It raised hits but made unrelated queries return results: MiniLM went from 12/15 with 0/8 to 14/15 with 2/8. **Plain semantic scoring was kept.**
 
-MiniLM was chosen because it was the best at its cut-off, and the smallest and fastest. MPNet puts the Goa note 1st for "travelling" (MiniLM puts it 2nd), but choosing a model to fit one example would be tuning on an anecdote.
+MiniLM was chosen because it tied best at its cut-off (with bge-small: 12/15 found, 0/8 unrelated), and it is smaller and the fastest measured. MPNet puts the Goa note 1st for "travelling" (MiniLM puts it 2nd), but choosing a model to fit one example would be tuning on an anecdote.
 
 ### Cut-off trade-off (development set)
 

@@ -7,14 +7,21 @@
   never reused after a delete.
 - Each user can load the 12 starter notes into their account; loading twice
   adds nothing.
+- Version 3: each note also stores its embedding (for semantic search),
+  computed once when the note is saved. Notes saved without one (Version 2
+  databases, or tools run without the embedding model) get it computed the
+  first time their owner searches.
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
+import numpy as np
+
 from .classifier import NoteClassifier
 from .data import load_starter_notes
 from .db import Database
+from .embeddings import from_blob, to_blob
 
 
 def make_note(note_id: str, text: str, model: NoteClassifier, source: str) -> dict:
@@ -32,14 +39,20 @@ def _row_to_note(row) -> dict:
     return d
 
 
-_INSERT = ("INSERT INTO notes (user_id, id, text, category, uncertain, confidence, source, created_at) "
-           "VALUES (:user_id, :id, :text, :category, :uncertain, :confidence, :source, :created_at)")
+_INSERT = ("INSERT INTO notes (user_id, id, text, category, uncertain, confidence, source, created_at, embedding) "
+           "VALUES (:user_id, :id, :text, :category, :uncertain, :confidence, :source, :created_at, :embedding)")
 _COLUMNS = "id, text, category, uncertain, confidence, source, created_at"
 
 
 class NoteStore:
-    def __init__(self, db: Database):
+    def __init__(self, db: Database, embedder=None):
         self.db = db
+        self.embedder = embedder  # None: notes are saved without embeddings
+
+    def _embed(self, texts: list[str]) -> list[bytes | None]:
+        if self.embedder is None:
+            return [None] * len(texts)
+        return [to_blob(v) for v in self.embedder.encode(texts)]
 
     def list(self, user_id: int, category: str | None = None) -> list[dict]:
         sql, args = f"SELECT {_COLUMNS} FROM notes WHERE user_id = ?", [user_id]
@@ -62,23 +75,51 @@ class NoteStore:
         text = text.strip()
         if not text:
             raise ValueError("Note text is empty.")
-        prediction = make_note("", text, model, source)  # classify before taking the write lock
+        # classify and embed before taking the write lock, so writers wait less
+        prediction = make_note("", text, model, source)
+        embedding = self._embed([text])[0]
         with self.db.transaction() as con:
             n = con.execute("SELECT next_note_id FROM users WHERE id = ?", (user_id,)).fetchone()[0]
             con.execute("UPDATE users SET next_note_id = next_note_id + 1 WHERE id = ?", (user_id,))
             note = {**prediction, "id": f"U{n:04d}"}
-            con.execute(_INSERT, {**note, "user_id": user_id, "uncertain": int(note["uncertain"])})
+            con.execute(_INSERT, {**note, "user_id": user_id, "uncertain": int(note["uncertain"]),
+                                  "embedding": embedding})
         return note
 
     def load_starter(self, user_id: int, model: NoteClassifier) -> int:
         notes = [make_note(s["id"], s["text"], model, "starter") for s in load_starter_notes()]
+        embeddings = self._embed([n["text"] for n in notes])
         with self.db.transaction() as con:
             before = con.total_changes
-            for note in notes:
+            for note, embedding in zip(notes, embeddings):
                 # INSERT OR IGNORE: skip IDs this user already has -> no duplicates
                 con.execute(_INSERT.replace("INSERT", "INSERT OR IGNORE", 1),
-                            {**note, "user_id": user_id, "uncertain": int(note["uncertain"])})
+                            {**note, "user_id": user_id, "uncertain": int(note["uncertain"]),
+                             "embedding": embedding})
             return con.total_changes - before
+
+    def search_data(self, user_id: int) -> tuple[list[dict], np.ndarray]:
+        """The user's notes and their embeddings (one row per note, same order).
+        Missing embeddings are computed now and saved, so this happens once."""
+        if self.embedder is None:
+            raise RuntimeError("search_data needs the embedding model")
+        with self.db.connect() as con:
+            rows = con.execute(f"SELECT {_COLUMNS}, embedding FROM notes WHERE user_id = ? "
+                               "ORDER BY created_at, id", (user_id,)).fetchall()
+        notes = [_row_to_note(r) for r in rows]
+        for n in notes:
+            n.pop("embedding")
+        missing = [i for i, r in enumerate(rows) if r["embedding"] is None]
+        vectors = [None if r["embedding"] is None else from_blob(r["embedding"]) for r in rows]
+        if missing:
+            blobs = self._embed([notes[i]["text"] for i in missing])
+            with self.db.transaction() as con:
+                for i, blob in zip(missing, blobs):
+                    con.execute("UPDATE notes SET embedding = ? WHERE user_id = ? AND id = ?",
+                                (blob, user_id, notes[i]["id"]))
+                    vectors[i] = from_blob(blob)
+        matrix = np.vstack(vectors) if vectors else np.zeros((0, 384), dtype=np.float32)
+        return notes, matrix
 
     def delete(self, user_id: int, note_id: str) -> bool:
         with self.db.transaction() as con:

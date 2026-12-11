@@ -54,11 +54,14 @@
             align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; margin-right: .8rem; }
   .profile-head { display: flex; align-items: center; margin-bottom: 1rem; }
   .counts { display: flex; gap: .4rem; flex-wrap: wrap; }
+  #related-box h3 { font-size: .95rem; margin: 1rem 0 .2rem; color: #555; }
+  #related-results td { color: #555; }
 </style>
 </head>
 <body>
 <h1>Smart Notes Assistant</h1>
-<p class="sub">Notes are categorised by a trained TF-IDF + logistic regression model.</p>
+<p class="sub">Notes are categorised by a trained TF-IDF + logistic regression model.
+Search matches by meaning, so "travelling" finds "trip to Goa".</p>
 
 <section id="auth" hidden>
   <div class="tabs">
@@ -162,13 +165,20 @@
 <section>
   <h2>Search</h2>
   <form id="search-form">
-    <input id="search-text" type="text" placeholder="e.g. hotel, or: what do I need to buy?">
+    <input id="search-text" type="text" placeholder="e.g. travelling, or: where am I staying?">
     <button type="submit">Search</button>
   </form>
   <p id="search-msg" class="msg"></p>
   <table id="search-results" hidden>
     <thead><tr><th>ID</th><th>Note</th><th>Category</th><th>Score</th></tr></thead><tbody></tbody>
   </table>
+  <div id="related-box" hidden>
+    <h3>Possibly related</h3>
+    <p class="muted">Weaker matches: they may or may not be what you are looking for.</p>
+    <table id="related-results">
+      <thead><tr><th>ID</th><th>Note</th><th>Category</th><th>Score</th></tr></thead><tbody></tbody>
+    </table>
+  </div>
 </section>
 
 <section>
@@ -227,6 +237,7 @@ function showLogin(message) {
   currentFilter = "All";
   for (const id of ["add-msg", "search-msg"]) setMsg(id, "");
   document.getElementById("search-results").hidden = true;
+  document.getElementById("related-box").hidden = true;
   showTab("login");
   setMsg("auth-msg", message || "", message ? "error" : "");
 }
@@ -439,23 +450,33 @@ document.getElementById("load-starter").onclick = async () => {
   loadNotes();
 };
 
-document.getElementById("search-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const q = document.getElementById("search-text").value;
-  const table = document.getElementById("search-results");
-  if (!q.trim()) { setMsg("search-msg", "Please type something to search for.", "error"); table.hidden = true; return; }
-  const res = await api("/api/search?q=" + encodeURIComponent(q));
-  if (!res.ok) { setMsg("search-msg", await errorText(res), "error"); table.hidden = true; return; }
-  const body = await res.json();
+function fillResults(table, rows) {
   const tbody = table.querySelector("tbody");
   tbody.replaceChildren();
-  for (const n of body.results) {
+  for (const n of rows) {
     const tr = el("tr");
     tr.append(el("td", n.id), el("td", n.text), categoryCell(n), el("td", n.score.toFixed(2)));
     tbody.append(tr);
   }
+}
+
+document.getElementById("search-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = document.getElementById("search-text").value;
+  const table = document.getElementById("search-results");
+  const relatedBox = document.getElementById("related-box");
+  table.hidden = true; relatedBox.hidden = true;
+  if (!q.trim()) { setMsg("search-msg", "Please type something to search for.", "error"); return; }
+  const res = await api("/api/search?q=" + encodeURIComponent(q));
+  if (!res.ok) { setMsg("search-msg", await errorText(res), "error"); return; }
+  const body = await res.json();
+  const related = body.related || [];
+  fillResults(table, body.results);
+  fillResults(document.getElementById("related-results"), related);
   table.hidden = body.results.length === 0;
-  setMsg("search-msg", body.message || body.results.length + " result(s), best match first.", body.message ? "error" : "");
+  relatedBox.hidden = related.length === 0;
+  setMsg("search-msg", body.message || body.results.length + " result(s), best match first.",
+         body.message && !related.length ? "error" : "");
 };
 
 if (token) { showApp().catch(() => {}); } else { showLogin(); }

@@ -7,10 +7,16 @@ tfidf    Cosine similarity of TF-IDF vectors (words + character 3-5 grams, so
 hybrid   tfidf + a category bonus from the trained classifier: when the
          classifier is confident about the query's category, notes in that
          category get a bonus. This lets "money transfer" find "Move ₹2,000
-         into the savings account" although they share no words.  (used by the app)
+         into the savings account" although they share no words.  (used by the app
+         in Version 2, and in Version 3 when the embedding model is unavailable)
+semantic Cosine similarity of sentence embeddings (Version 3; see embeddings.py).
+         Matches by meaning: "travelling" finds "next week trip to goa".
+         (used by the app in Version 3)
 
 Every approach returns only results above a minimum score, so an unrelated
-query returns nothing instead of a list of unrelated notes.
+query returns nothing instead of a list of unrelated notes. Semantic search
+also returns weaker results (between RELATED_SCORE and MIN_SCORE) marked
+"related", which the app shows separately as "Possibly related".
 """
 from __future__ import annotations
 
@@ -24,11 +30,17 @@ from sklearn.pipeline import FeatureUnion
 
 from .classifier import NoteClassifier, normalize
 
-APPROACHES = ["keyword", "tfidf", "hybrid"]
+APPROACHES = ["keyword", "tfidf", "hybrid", "semantic"]
 # Results must score above this. 0.20 for the TF-IDF scores: below it, matches
 # were mostly shared word endings ("ment" in "appointment" / "assignment").
 # Chosen by inspecting the scores of the queries in data/ (small set; see RESULTS.md).
-MIN_SCORE = {"keyword": 0.0, "tfidf": 0.20, "hybrid": 0.20, "category": 0.20}
+MIN_SCORE = {"keyword": 0.0, "tfidf": 0.20, "hybrid": 0.20, "category": 0.20,
+             # semantic: the cut-off at which none of the 8 development no-match
+             # queries returns a result (data/search_dev_no_match.json)
+             "semantic": 0.30}
+# Semantic results between RELATED_SCORE and MIN_SCORE are "possibly related":
+# every expected note of the development queries scored at least 0.24.
+RELATED_SCORE = 0.20
 CATEGORY_BONUS = 0.25  # weight of the classifier's query-category probability
 
 
@@ -91,9 +103,25 @@ def category_scores(query: str, notes: list[dict], model: NoteClassifier) -> np.
     return np.array([pred.probabilities[n["category"]] for n in notes])
 
 
+def semantic_scores(query: str, notes: list[dict], embedder, vectors: np.ndarray | None = None) -> np.ndarray:
+    """Cosine similarity between the query and each note.
+
+    `vectors` are the notes' stored embeddings (one row per note, same order);
+    the app passes them from the database. Without them they are computed here
+    (evaluation scripts)."""
+    if vectors is None:
+        vectors = embedder.encode_many_cached(tuple(n["text"] for n in notes))
+    return vectors @ embedder.encode_one(query)
+
+
 def search(query: str, notes: list[dict], model: NoteClassifier | None = None,
-           approach: str = "hybrid", top_k: int = 5) -> list[dict]:
-    """Return up to top_k notes (best first) with a `score`, above MIN_SCORE."""
+           approach: str = "hybrid", top_k: int = 5, embedder=None,
+           vectors: np.ndarray | None = None, include_related: bool = False) -> list[dict]:
+    """Return up to top_k notes (best first) with a `score`, above MIN_SCORE.
+
+    With approach="semantic" and include_related=True, notes scoring between
+    RELATED_SCORE and MIN_SCORE are added after them with "related": True
+    (also at most top_k)."""
     if not notes or not query.strip():
         return []
     if approach == "keyword":
@@ -106,8 +134,16 @@ def search(query: str, notes: list[dict], model: NoteClassifier | None = None,
         scores = hybrid_scores(query, notes, model)
     elif approach == "category":
         scores = category_scores(query, notes, model)
+    elif approach == "semantic":
+        if embedder is None:
+            raise ValueError("semantic search needs the embedding model")
+        scores = semantic_scores(query, notes, embedder, vectors)
     else:
         raise ValueError(f"unknown approach {approach!r}")
     order = sorted(range(len(notes)), key=lambda i: (-scores[i], notes[i]["id"]))
-    return [{**notes[i], "score": round(float(scores[i]), 3)}
-            for i in order[:top_k] if scores[i] > MIN_SCORE[approach]]
+    results = [{**notes[i], "score": round(float(scores[i]), 3)}
+               for i in order[:top_k] if scores[i] > MIN_SCORE[approach]]
+    if include_related and approach == "semantic":
+        weak = [i for i in order if RELATED_SCORE < scores[i] <= MIN_SCORE[approach]][:top_k]
+        results += [{**notes[i], "score": round(float(scores[i]), 3), "related": True} for i in weak]
+    return results

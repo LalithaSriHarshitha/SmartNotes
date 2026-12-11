@@ -1,11 +1,12 @@
-"""Smart Notes Assistant, Version 2: one FastAPI server for the web UI and the API.
+"""Smart Notes Assistant, Version 3: one FastAPI server for the web UI and the API.
 
     python run.py                      then open http://localhost:8000
 
-What changed from Version 1: notes are stored in SQLite and belong to a user.
-Every /api/notes and /api/search request needs `Authorization: Bearer <token>`
-(get a token from /api/login). POST /classify stays open with no login, as the
-API contract requires.
+Version 2: notes are stored in SQLite and belong to a user. Every /api/notes
+and /api/search request needs `Authorization: Bearer <token>` (get a token from
+/api/login). POST /classify stays open with no login, as the API contract requires.
+Version 3: search matches by meaning (sentence embeddings, smart_notes/embeddings.py).
+If the embedding model cannot be loaded, search falls back to Version 2's hybrid search.
 
 Routes
   GET  /                         web page (static/index.html)
@@ -18,9 +19,10 @@ Routes
   POST /api/notes                add a note {"text": ...}
   DELETE /api/notes/{id}
   POST /api/notes/load-starter   add N001-N012 to this user's notes, no duplicates
-  GET  /api/search?q=...         search this user's notes
+  GET  /api/search?q=...         search this user's notes -> {"results", "related", "approach", ...}
 
-Set SMART_NOTES_DB to use another database file (the tests do this).
+Set SMART_NOTES_DB to use another database file (the tests do this), and
+SMART_NOTES_SEARCH=hybrid to switch semantic search off.
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ from pydantic import BaseModel, Field, StrictStr, field_validator
 from smart_notes.auth import AuthError, UsernameTaken, UserStore
 from smart_notes.classifier import LABELS, ROOT, NoteClassifier
 from smart_notes.db import DEFAULT_DB, Database
+from smart_notes.embeddings import try_load
 from smart_notes.search import search
 from smart_notes.store import NoteStore
 
@@ -69,7 +72,8 @@ state: dict = {}
 async def lifespan(app: FastAPI):
     db = Database(Path(os.environ.get("SMART_NOTES_DB", DEFAULT_DB)))
     state["model"] = NoteClassifier.load()          # loaded once, not per request
-    state["notes"] = NoteStore(db)
+    state["embedder"] = try_load()                  # None -> hybrid search
+    state["notes"] = NoteStore(db, state["embedder"])
     state["users"] = UserStore(db)
     yield
     state.clear()
@@ -101,7 +105,8 @@ def index():
 @app.get("/health")
 def health():
     m = state["model"]
-    return {"status": "ok", "version": 2, "model_variant": m.variant, "uncertainty_threshold": m.threshold}
+    return {"status": "ok", "version": 3, "model_variant": m.variant, "uncertainty_threshold": m.threshold,
+            "search": "semantic" if state["embedder"] else "hybrid"}
 
 
 # ---------------------------------------------------------------- required API (no login)
@@ -179,6 +184,20 @@ def load_starter(user: dict = Depends(current_user)):
 def search_notes(q: str = Query(..., max_length=MAX_LEN), user: dict = Depends(current_user)):
     if not q.strip():
         raise HTTPException(400, "Search query is empty.")
-    results = search(q, state["notes"].list(user["id"]), state["model"], approach="hybrid", top_k=5)
-    return {"query": q, "results": results,
-            "message": None if results else "No notes match this search well."}
+    embedder = state["embedder"]
+    if embedder:
+        notes, vectors = state["notes"].search_data(user["id"])
+        found = search(q, notes, state["model"], "semantic", top_k=5, embedder=embedder,
+                       vectors=vectors, include_related=True)
+    else:
+        found = search(q, state["notes"].list(user["id"]), state["model"], "hybrid", top_k=5)
+    results = [r for r in found if not r.get("related")]
+    related = [{k: v for k, v in r.items() if k != "related"} for r in found if r.get("related")]
+    if results:
+        message = None
+    elif related:
+        message = "No strong matches. These notes might be related."
+    else:
+        message = "No notes match this search well."
+    return {"query": q, "approach": "semantic" if embedder else "hybrid",
+            "results": results, "related": related, "message": message}

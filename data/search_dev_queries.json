@@ -1,0 +1,17 @@
+[
+  {"query": "travelling", "expected": ["N003", "N007", "N011"]},
+  {"query": "vacation plans", "expected": ["N003", "N007", "N011"]},
+  {"query": "plane", "expected": ["N003"]},
+  {"query": "accommodation", "expected": ["N007"]},
+  {"query": "where am I staying", "expected": ["N007"]},
+  {"query": "coding quiz", "expected": ["N001"]},
+  {"query": "school work", "expected": ["N005", "N009"]},
+  {"query": "science experiment write-up", "expected": ["N009"]},
+  {"query": "utility payment", "expected": ["N002"]},
+  {"query": "landlord", "expected": ["N010"]},
+  {"query": "put money aside", "expected": ["N006"]},
+  {"query": "food shopping", "expected": ["N012"]},
+  {"query": "computer accessories", "expected": ["N004"]},
+  {"query": "send back a faulty item", "expected": ["N008"]},
+  {"query": "commute by rail", "expected": ["N011"]}
+]

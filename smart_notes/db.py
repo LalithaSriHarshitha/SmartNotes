@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS notes (
     confidence REAL NOT NULL,
     source     TEXT NOT NULL,                       -- 'starter' | 'user' | 'imported'
     created_at TEXT NOT NULL,
+    embedding  BLOB,                                -- Version 3: 384 float32 values for semantic search
+                                                    -- (NULL until computed)
     PRIMARY KEY (user_id, id)
 );
 
@@ -65,6 +67,10 @@ class Database:
             columns = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
             if "display_name" not in columns:
                 con.execute("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")
+            # Version 2 databases get the embedding column; their notes are
+            # embedded the first time their owner searches (NoteStore.search_data).
+            if "embedding" not in {r["name"] for r in con.execute("PRAGMA table_info(notes)")}:
+                con.execute("ALTER TABLE notes ADD COLUMN embedding BLOB")
 
     @contextmanager
     def connect(self):

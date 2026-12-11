@@ -7,3 +7,7 @@ uvicorn==0.54.0
 pydantic==2.14.3
 pytest==9.2.0
 httpx==0.28.1
+# Version 3: semantic search (also downloads the 90 MB model on first run)
+sentence-transformers==6.3.0
+transformers==5.27.0
+torch==2.15.0

@@ -1,13 +1,14 @@
-# Smart Notes Assistant (Version 2)
+# Smart Notes Assistant (Version 3)
 
-> **This is the `version2` branch**: user accounts, SQLite storage and multi-process serving, built on top of Version 1. The assessment submission is Version 1 on the `main` branch. What changed and why, with measurements: [VERSION2.md](VERSION2.md).
+> **This is the `version3` branch**: semantic search (sentence embeddings), built on Version 2 (user accounts, SQLite storage, multi-process serving), which is built on Version 1. The assessment submission is Version 1 on the `main` branch. What changed and why, with measurements: [VERSION2.md](VERSION2.md), [VERSION3.md](VERSION3.md).
 
 Save short notes, have them **classified into Study / Money / Travel / Shopping by a model trained here**, flag notes the model is unsure about (e.g. "Call grandma this weekend"), and **search** them by keyword or meaning.
 
 - Model: TF-IDF (words + character n-grams) + logistic regression, scikit-learn. **Validation: 0.88 accuracy, 0.876 macro-F1.**
 - One FastAPI server provides the web page **and** the `POST /classify` API, both using the same saved model file.
 - **Version 2:** each user logs in and sees only their own notes; notes are stored in SQLite (`storage/notes.db`) and survive restarts; the server can run several processes.
-- Runs locally on CPU. No paid service, API key or internet connection is needed after install.
+- **Version 3:** search matches by meaning: "travelling" finds "next week trip to goa". Weaker matches are shown separately as *Possibly related*.
+- Runs locally on CPU. No paid service or API key. Version 3 downloads a 90 MB embedding model from Hugging Face on first start; after that no internet connection is needed.
 
 Results and error analysis: [RESULTS.md](RESULTS.md) · How I used AI tools: [AI_WORKFLOW.md](AI_WORKFLOW.md)
 
@@ -91,10 +92,12 @@ Other routes (used by the web page): `POST /api/register`, `POST /api/login`, `P
 With the model trained (step 2):
 
 ```bash
-pytest                                   # 35 tests: /classify, invalid input, save/reload, starter IDs, filter, search,
-                                         #   accounts, user isolation, parallel writers, migration, search cache
+pytest                                   # 52 tests: /classify, invalid input, save/reload, starter IDs, filter, search,
+                                         #   accounts, user isolation, parallel writers, migration, search cache,
+                                         #   semantic search
 python evaluate_uncertainty.py           # out-of-scope vs validation flag rates at several thresholds
-python evaluate_search.py                # hit rate @3 (and hit@1, MRR) for keyword / TF-IDF / hybrid search
+python evaluate_search.py                # hit rate @3 (and hit@1, MRR) for keyword / TF-IDF / hybrid / semantic search
+python evaluate_search.py --set dev      # Version 3: the development queries used to choose the model and cut-offs
 python benchmark_v2.py                   # Version 2: JSON vs SQLite with parallel writers; search speed
 ```
 
@@ -126,6 +129,7 @@ note text ──► normalize (lowercase, ₹→"rupees", times/dates/numbers �
 - **Storage (Version 2):** SQLite file `storage/notes.db` with tables `users`, `sessions`, `notes`. Every note query includes `WHERE user_id = ?`. New IDs are handed out inside a write-locked transaction (`BEGIN IMMEDIATE`), so parallel processes never get the same ID.
 - **Accounts (Version 2):** passwords stored only as salted PBKDF2-SHA256 hashes; login returns a random token, of which the database stores only a SHA-256 hash; sessions last 7 days.
 - **Search cache (Version 2):** each user's TF-IDF search index is cached and rebuilt only when their notes change: a repeat search over 1,000 notes takes ~18 ms instead of ~175 ms.
+- **Semantic search (Version 3):** each note is turned into a 384-number vector by the `all-MiniLM-L6-v2` sentence-embedding model when it is saved, and the vector is stored with the note. A search compares the query's vector with the notes' vectors (cosine similarity). Scores above 0.30 are matches; 0.20–0.30 are shown as *Possibly related*. Test hit@3 0.87 with no false results for unrelated queries; on paraphrase queries 0.80 vs 0.33 for hybrid. Details: [VERSION3.md](VERSION3.md). If the model cannot be loaded, search falls back to hybrid.
 
 ## 9. Project layout
 
@@ -142,7 +146,8 @@ benchmark_v2.py         Version 2 measurements (parallel writers, search speed)
 smart_notes/
   classifier.py         preprocessing, model variants, NoteClassifier (load/predict/uncertain)
   data.py               dataset loading, baselines, template grouping for CV
-  search.py             keyword / TF-IDF / hybrid search
+  search.py             keyword / TF-IDF / hybrid / semantic search
+  embeddings.py         sentence-embedding model for semantic search (Version 3)
   db.py                 SQLite database and schema (Version 2)
   auth.py               accounts, password hashing, login sessions (Version 2)
   store.py              per-user note storage in SQLite, ID scheme
@@ -150,6 +155,7 @@ smart_notes/
 static/index.html       the web page (plain HTML + JavaScript)
 tests/                  pytest suite
 data/                   provided data + search_queries.json + search_no_match_queries.json
+                        + search_dev_queries.json + search_dev_no_match.json (Version 3)
 models/classifier.joblib  trained model (re-created by train.py)
 ```
 
@@ -158,15 +164,15 @@ models/classifier.joblib  trained model (re-created by train.py)
 - Small synthetic dataset: 50 validation notes, so one note = 2 points of accuracy. Travel is the weakest category (recall 0.62).
 - Known bias: notes containing a time or day lean towards **Study**. This causes the "railway station by 10 AM" mistake and the 3 missed out-of-scope notes ("Doctor's appointment on Tuesday at 4 PM" is predicted Study with confidence 0.72).
 - The uncertain flag catches 9 of 12 out-of-scope notes but also flags 20% of normal notes. The threshold and the search cut-off were chosen on the same small data they are reported on.
-- Search understands meaning only through the 4 categories: "where am I staying" does not find the hotel note. Sentence embeddings would be the next step.
+- Semantic search (Version 3) still misses some phrasings: "where am I staying" and "school work" score below the 0.30 cut-off (they appear under *Possibly related*). On the test queries it misses "what do I need to buy?" and "homework deadlines", which hybrid found. Its cut-offs were chosen on only 15 + 8 development queries.
 - Version 2 suits tens to about a hundred users on one machine. SQLite allows one writer at a time (measured: fine for this app's load). No password reset, no login rate limiting, and no HTTPS (it runs locally). See VERSION2.md.
 
 ## 11. Scaling plan
 
-| | Version 1 (`main`) | **Version 2 (this branch)** | Version 3 (not built) |
-|---|---|---|---|
-| Storage | JSON file | **SQLite, `user_id` per note** | PostgreSQL |
-| Users | none | **accounts + login sessions** | same, plus password reset, rate limiting |
-| Serving | 1 process | **`--workers N` on one machine** | several machines behind a load balancer |
-| Search | index rebuilt per query | **cached per user** | pgvector / Elasticsearch |
-| Model | trained once | log uncertain notes and user corrections, retrain regularly, deploy only if better |
+| | Version 1 (`main`) | Version 2 | **Version 3 (this branch)** | Version 4 (not built) |
+|---|---|---|---|---|
+| Storage | JSON file | SQLite, `user_id` per note | **same, plus a vector per note** | PostgreSQL |
+| Users | none | accounts + login sessions | same | same, plus password reset, rate limiting |
+| Serving | 1 process | `--workers N` on one machine | same | several machines behind a load balancer |
+| Search | TF-IDF + category, rebuilt per query | same, cached per user | **sentence embeddings (by meaning)** | pgvector index for millions of notes |
+| Model | trained once | same | same | log uncertain notes and user corrections, retrain regularly, deploy only if better |

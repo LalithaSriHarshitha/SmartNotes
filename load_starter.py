@@ -13,14 +13,14 @@ from pathlib import Path
 
 from smart_notes.auth import UserStore
 from smart_notes.classifier import NoteClassifier
-from smart_notes.db import DEFAULT_DB, Database
+from smart_notes.db import open_database
 from smart_notes.store import NoteStore
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--user", required=True, help="username to load the sample notes for")
     username = p.parse_args().user
-    db = Database(Path(os.environ.get("SMART_NOTES_DB", DEFAULT_DB)))
+    db = open_database()
     user = UserStore(db).get_by_username(username)
     if user is None:
         sys.exit(f"No user {username!r}. Register in the web app first.")

@@ -5,10 +5,10 @@ from conftest import login_headers
 from smart_notes.auth import hash_password, verify_password
 
 
-def test_password_is_hashed_not_stored(db_path, client):
+def test_password_is_hashed_not_stored(client, db):
     client.post("/api/register", json={"username": "alice", "password": "Password1!"})
-    import sqlite3
-    stored = sqlite3.connect(db_path).execute("SELECT password_hash FROM users").fetchone()[0]
+    with db.connect() as con:
+        stored = con.execute("SELECT password_hash FROM users").fetchone()[0]
     assert "Password1!" not in stored and stored.startswith("pbkdf2_sha256$")
 
 
@@ -62,7 +62,8 @@ def test_display_name_is_optional_and_limited(client):
     assert client.post("/api/register", json=long_name).status_code == 422
 
 
-def test_old_database_gets_display_name_column(tmp_path):
+@pytest.mark.sqlite_only
+def test_old_database_gets_display_name_column(backend, tmp_path):
     """A Version 2 database made before display_name existed keeps working."""
     import sqlite3
     from smart_notes.db import Database

@@ -1,6 +1,4 @@
 """Version 3: semantic search (sentence embeddings)."""
-import sqlite3
-
 import numpy as np
 import pytest
 
@@ -50,22 +48,24 @@ def test_related_results_are_weaker_than_matches(client, auth):
     assert all(0.20 < r["score"] <= 0.30 for r in body["related"])
 
 
-def test_embedding_is_saved_with_each_note(db_path, client, auth):
+def test_embedding_is_saved_with_each_note(client, auth, db):
     client.post("/api/notes", json={"text": "Buy a phone charger"}, headers=auth)
     client.post("/api/notes/load-starter", headers=auth)
-    blobs = [r[0] for r in sqlite3.connect(db_path).execute("SELECT embedding FROM notes")]
+    with db.connect() as con:
+        blobs = [bytes(r[0]) if r[0] is not None else None for r in con.execute("SELECT embedding FROM notes")]
     assert len(blobs) == 13 and all(b is not None and len(b) == DIM * 4 for b in blobs)
     v = np.frombuffer(blobs[0], dtype=np.float32)
     assert abs(np.linalg.norm(v) - 1) < 1e-3              # normalised: cosine = dot product
 
 
-def test_notes_without_embeddings_are_filled_in_on_first_search(db_path, client, auth):
+def test_notes_without_embeddings_are_filled_in_on_first_search(client, auth, db):
     """Notes saved by Version 2, or by tools run without the model, still work."""
     client.post("/api/notes", json={"text": "Book a hotel in Goa"}, headers=auth)
-    con = sqlite3.connect(db_path)
-    con.execute("UPDATE notes SET embedding = NULL"); con.commit()
+    with db.transaction() as con:
+        con.execute("UPDATE notes SET embedding = NULL")
     assert search(client, auth, "accommodation")["results"][0]["text"] == "Book a hotel in Goa"
-    assert con.execute("SELECT COUNT(*) FROM notes WHERE embedding IS NULL").fetchone()[0] == 0
+    with db.connect() as con:
+        assert con.execute("SELECT COUNT(*) FROM notes WHERE embedding IS NULL").fetchone()[0] == 0
 
 
 def test_users_cannot_find_each_others_notes(client):

@@ -6,6 +6,10 @@
   `Authorization: Bearer <token>`. The database stores only the token's SHA-256
   hash, so a copied database cannot be used to log in either.
 - Tokens expire after SESSION_DAYS.
+- Version 4: after MAX_FAILED_LOGINS wrong passwords for one username from one
+  address within LOGIN_WINDOW_MINUTES, further attempts are refused (HTTP 429)
+  until the window passes. The attempts are stored in the database, so the
+  limit holds across all app servers.
 """
 from __future__ import annotations
 
@@ -13,10 +17,12 @@ import hashlib
 import hmac
 import re
 import secrets
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 from .db import Database
+
+MAX_FAILED_LOGINS = 5
+LOGIN_WINDOW_MINUTES = 15
 
 PBKDF2_ITERATIONS = 200_000
 SESSION_DAYS = 7
@@ -46,6 +52,12 @@ class AuthError(Exception):
 
 class UsernameTaken(Exception):
     pass
+
+
+class TooManyAttempts(Exception):
+    def __init__(self, retry_after: int):
+        super().__init__(f"Too many failed logins. Try again in {retry_after // 60 + 1} minute(s).")
+        self.retry_after = retry_after  # seconds
 
 
 def _now() -> datetime:
@@ -83,16 +95,19 @@ class UserStore:
             raise ValueError(f"Name must be at most {MAX_DISPLAY_NAME} characters.")
         try:
             with self.db.transaction() as con:
-                cur = con.execute(
-                    "INSERT INTO users (username, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)",
-                    (username, hash_password(password), display_name, _now().isoformat(timespec="seconds")))
-                return {"id": cur.lastrowid, "username": username, "display_name": display_name}
-        except sqlite3.IntegrityError as e:  # the UNIQUE constraint on username
+                user_id = con.execute(
+                    "INSERT INTO users (username, password_hash, display_name, created_at) VALUES (?, ?, ?, ?) "
+                    "RETURNING id",
+                    (username, hash_password(password), display_name, _now().isoformat(timespec="seconds"))
+                ).fetchone()[0]
+            return {"id": user_id, "username": username, "display_name": display_name}
+        except self.db.integrity_errors as e:  # the unique (case-insensitive) username
             raise UsernameTaken(username) from e
 
     def get_by_username(self, username: str) -> dict | None:
         with self.db.connect() as con:
-            row = con.execute("SELECT id, username FROM users WHERE username = ?", (username,)).fetchone()
+            row = con.execute("SELECT id, username FROM users WHERE lower(username) = lower(?)",
+                              (username,)).fetchone()
         return dict(row) if row else None
 
     def profile(self, user_id: int) -> dict:
@@ -103,18 +118,37 @@ class UserStore:
                                    (user_id, _now().isoformat(timespec="seconds"))).fetchone()[0]
         return {**dict(row), "active_sessions": sessions}
 
-    def login(self, username: str, password: str) -> str:
-        """Check the password and return a new session token."""
+    def login(self, username: str, password: str, client: str = "") -> str:
+        """Check the password and return a new session token.
+
+        `client` is the caller's address; failed attempts are counted per
+        username and address, so guessing one user's password from one
+        machine is slowed down, without locking that user out everywhere."""
+        key = f"{username.lower()}|{client}"
+        now = _now()
+        since = (now - timedelta(minutes=LOGIN_WINDOW_MINUTES)).isoformat(timespec="seconds")
         with self.db.connect() as con:
-            row = con.execute("SELECT id, password_hash FROM users WHERE username = ?", (username,)).fetchone()
+            failures = [r[0] for r in con.execute(
+                "SELECT attempted_at FROM login_attempts WHERE key = ? AND attempted_at > ? ORDER BY attempted_at",
+                (key, since))]
+            row = con.execute("SELECT id, password_hash FROM users WHERE lower(username) = lower(?)",
+                              (username,)).fetchone()
+        if len(failures) >= MAX_FAILED_LOGINS:
+            oldest = datetime.fromisoformat(failures[-MAX_FAILED_LOGINS])
+            wait = int((oldest + timedelta(minutes=LOGIN_WINDOW_MINUTES) - now).total_seconds()) + 1
+            raise TooManyAttempts(max(wait, 1))
         # Same error for "no such user" and "wrong password", so the response
         # does not reveal which usernames exist.
         if row is None or not verify_password(password, row["password_hash"]):
+            with self.db.transaction() as con:
+                con.execute("INSERT INTO login_attempts (key, attempted_at) VALUES (?, ?)",
+                            (key, now.isoformat(timespec="seconds")))
             raise AuthError("Wrong username or password.")
         token = secrets.token_urlsafe(32)
-        expires = (_now() + timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds")
+        expires = (now + timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds")
         with self.db.transaction() as con:
-            con.execute("DELETE FROM sessions WHERE expires_at < ?", (_now().isoformat(timespec="seconds"),))
+            con.execute("DELETE FROM login_attempts WHERE key = ? OR attempted_at < ?", (key, since))
+            con.execute("DELETE FROM sessions WHERE expires_at < ?", (now.isoformat(timespec="seconds"),))
             con.execute("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)",
                         (_token_hash(token), row["id"], expires))
         return token

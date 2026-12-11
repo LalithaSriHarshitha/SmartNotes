@@ -56,6 +56,9 @@
   .counts { display: flex; gap: .4rem; flex-wrap: wrap; }
   #related-box h3 { font-size: .95rem; margin: 1rem 0 .2rem; color: #555; }
   #related-results td { color: #555; }
+  .corrected { background: #e3f4e6; color: #1b6e2a; margin-left: .3rem; }
+  .fix { font-size: .85rem; padding: .3rem; margin-right: .3rem; }
+  #served { text-align: right; margin-top: 1.5rem; }
 </style>
 </head>
 <body>
@@ -190,6 +193,7 @@ Search matches by meaning, so "travelling" finds "trip to Goa".</p>
   </table>
 </section>
 </div>
+<p id="served" class="muted"></p>
 
 <script>
 const FILTERS = ["All", "Study", "Money", "Travel", "Shopping", "Uncertain"];
@@ -221,6 +225,8 @@ async function errorText(res) {
 async function api(url, options = {}) {
   options.headers = Object.assign({}, options.headers, token ? {"Authorization": "Bearer " + token} : {});
   const res = await fetch(url, options);
+  const server = res.headers.get("X-Served-By");   // Version 4: which app server answered
+  if (server) document.getElementById("served").textContent = "Last answer from: " + server;
   if (res.status === 401 && !url.startsWith("/api/login")) {
     showLogin("Your session has ended. Please log in again.");
     throw new Error("not logged in");
@@ -259,7 +265,32 @@ function categoryCell(note) {
     u.title = "The model is not confident; this note may fit none of the four categories.";
     td.append(u);
   }
+  if (note.corrected) {
+    const c = el("span", "corrected", "badge corrected");
+    c.title = "You chose this category. The model can learn from it when it is retrained (retrain.py).";
+    td.append(c);
+  }
   return td;
+}
+
+// Version 4: let the user fix a wrong category
+function fixCategory(note) {
+  const select = el("select", undefined, "fix");
+  select.title = "Wrong category? Choose the right one.";
+  select.append(el("option", "Fix category..."));
+  for (const c of FILTERS.slice(1, 5)) {
+    const o = el("option", c);
+    o.value = c; o.disabled = c === note.category;
+    select.append(o);
+  }
+  select.onchange = async () => {
+    const res = await api("/api/notes/" + encodeURIComponent(note.id), {method: "PATCH",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({category: select.value})});
+    setMsg("add-msg", res.ok ? `Changed ${note.id} to ${select.value}. Thanks, the model can learn from this.`
+                             : await errorText(res), res.ok ? "ok" : "error");
+    loadNotes();
+  };
+  return select;
 }
 
 async function loadNotes() {
@@ -272,7 +303,7 @@ async function loadNotes() {
     tr.append(el("td", n.id), el("td", n.text), categoryCell(n), el("td", (n.confidence * 100).toFixed(0) + "%"));
     const del = el("button", "Delete");
     del.onclick = async () => { await api("/api/notes/" + encodeURIComponent(n.id), {method: "DELETE"}); loadNotes(); };
-    const td = el("td"); td.append(del); tr.append(td);
+    const td = el("td"); td.append(fixCategory(n), del); tr.append(td);
     tbody.append(tr);
   }
   if (!document.getElementById("profile").hidden) loadProfile();

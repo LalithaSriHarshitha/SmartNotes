@@ -1,6 +1,6 @@
-# Smart Notes Assistant (Version 3)
+# Smart Notes Assistant (Version 4)
 
-> **This is the `version3` branch**: semantic search (sentence embeddings), built on Version 2 (user accounts, SQLite storage, multi-process serving), which is built on Version 1. The assessment submission is Version 1 on the `main` branch. What changed and why, with measurements: [VERSION2.md](VERSION2.md), [VERSION3.md](VERSION3.md).
+> **This is the `version3` branch, which now also holds Version 4** (built on top of Version 3, without a new branch): PostgreSQL, several servers behind a load balancer, login rate limiting, and retraining from users' corrections. Version 3 added semantic search, Version 2 user accounts and SQLite. The assessment submission is Version 1 on the `main` branch. What changed and why, with measurements: [VERSION2.md](VERSION2.md), [VERSION3.md](VERSION3.md), [VERSION4.md](VERSION4.md).
 
 Save short notes, have them **classified into Study / Money / Travel / Shopping by a model trained here**, flag notes the model is unsure about (e.g. "Call grandma this weekend"), and **search** them by keyword or meaning.
 
@@ -8,6 +8,7 @@ Save short notes, have them **classified into Study / Money / Travel / Shopping 
 - One FastAPI server provides the web page **and** the `POST /classify` API, both using the same saved model file.
 - **Version 2:** each user logs in and sees only their own notes; notes are stored in SQLite (`storage/notes.db`) and survive restarts; the server can run several processes.
 - **Version 3:** search matches by meaning: "travelling" finds "next week trip to goa". Weaker matches are shown separately as *Possibly related*.
+- **Version 4:** optional PostgreSQL, so several app servers (on one or many machines) share the data behind a load balancer (`python cluster.py`); login rate limiting; users can fix a wrong category, and `retrain.py` learns from the fixes but deploys the new model only if it is not worse on validation.
 - Runs locally on CPU. No paid service or API key. Version 3 downloads a 90 MB embedding model from Hugging Face on first start; after that no internet connection is needed.
 
 Results and error analysis: [RESULTS.md](RESULTS.md) · How I used AI tools: [AI_WORKFLOW.md](AI_WORKFLOW.md)
@@ -42,6 +43,8 @@ python run.py
 - API: **POST http://localhost:8000/classify**
 - Other port: `python run.py --port 8080`
 - Several processes (Version 2): `python run.py --workers 4`, then use **http://127.0.0.1:8000**
+- Several servers + load balancer + PostgreSQL (Version 4): `python cluster.py` (needs PostgreSQL installed; see VERSION4.md), then **http://localhost:8000**. Server status: http://localhost:8000/balancer/status
+- One server on PostgreSQL: `python postgres_local.py start`, then set `SMART_NOTES_DATABASE_URL=postgresql://smartnotes@127.0.0.1:5433/smartnotes` and `python run.py`
 
 On first visit, open the **Create account** tab and choose a username (3–30 letters, numbers or _) and a password with at least 8 characters, one capital letter, one small letter, one number and one special character. The checklist under the field turns green as each rule is met, and the eye button shows or hides what you typed. Next time, use the **Log in** tab. Once logged in, **Profile** shows your name, join date and note counts, and **Switch / new account** logs out so you can use, or create, another account.
 
@@ -67,6 +70,7 @@ Each user gets their own copy. Loading twice adds nothing the second time. Notes
 | Search | Keywords (`hotel`) or a phrase (`what do I need to buy?`). Results show ID, text, category and relevance score, best first. If nothing scores above the relevance cut-off, it says "No notes match this search well." |
 | Restart | Stop the server (Ctrl+C) and run `python run.py` again. Notes are in `storage/notes.db`; you stay logged in for 7 days. |
 | Log out | **Log out** button (ends the session on the server too). |
+| Fix a category (Version 4) | **Fix category...** next to a note. The note gets a green *corrected* badge, and `python retrain.py` can learn from it. |
 
 ## 6. The `/classify` API
 
@@ -92,13 +96,17 @@ Other routes (used by the web page): `POST /api/register`, `POST /api/login`, `P
 With the model trained (step 2):
 
 ```bash
-pytest                                   # 52 tests: /classify, invalid input, save/reload, starter IDs, filter, search,
+pytest                                   # 68 tests: /classify, invalid input, save/reload, starter IDs, filter, search,
                                          #   accounts, user isolation, parallel writers, migration, search cache,
-                                         #   semantic search
+                                         #   semantic search, corrections, rate limiting, load balancer, retraining
+# Version 4: also run every database test on PostgreSQL (python postgres_local.py start first):
+#   PowerShell: $env:SMART_NOTES_TEST_DATABASE_URL="postgresql://smartnotes@127.0.0.1:5433/smartnotes_test"; pytest
 python evaluate_uncertainty.py           # out-of-scope vs validation flag rates at several thresholds
 python evaluate_search.py                # hit rate @3 (and hit@1, MRR) for keyword / TF-IDF / hybrid / semantic search
 python evaluate_search.py --set dev      # Version 3: the development queries used to choose the model and cut-offs
 python benchmark_v2.py                   # Version 2: JSON vs SQLite with parallel writers; search speed
+python benchmark_v4.py                   # Version 4: load sharing, shared logins, failover, SQLite vs PostgreSQL
+python retrain.py --dry-run              # Version 4: would retraining with users' corrections help?
 ```
 
 With the server running (step 3):
@@ -143,12 +151,18 @@ evaluate_api.py         validation metrics via the running API
 load_starter.py         one-line loading of N001-N012 for a user (--user NAME)
 migrate_json.py         import Version 1 storage/notes.json into a user's account
 benchmark_v2.py         Version 2 measurements (parallel writers, search speed)
+postgres_local.py       Version 4: a private PostgreSQL for the project (start / stop / status)
+cluster.py              Version 4: N app servers + load balancer on one PostgreSQL
+balancer.py             Version 4: round-robin load balancer with health checks
+retrain.py              Version 4: retrain with users' corrections; deploy only if not worse
+migrate_sqlite_to_postgres.py  Version 4: copy accounts and notes from SQLite to PostgreSQL
+benchmark_v4.py         Version 4 measurements
 smart_notes/
   classifier.py         preprocessing, model variants, NoteClassifier (load/predict/uncertain)
   data.py               dataset loading, baselines, template grouping for CV
   search.py             keyword / TF-IDF / hybrid / semantic search
   embeddings.py         sentence-embedding model for semantic search (Version 3)
-  db.py                 SQLite database and schema (Version 2)
+  db.py                 SQLite (Version 2) or PostgreSQL (Version 4) database and schema
   auth.py               accounts, password hashing, login sessions (Version 2)
   store.py              per-user note storage in SQLite, ID scheme
   json_store.py         Version 1 JSON storage (kept for migration and comparison)
@@ -156,6 +170,7 @@ static/index.html       the web page (plain HTML + JavaScript)
 tests/                  pytest suite
 data/                   provided data + search_queries.json + search_no_match_queries.json
                         + search_dev_queries.json + search_dev_no_match.json (Version 3)
+                        + demo_corrections.csv (Version 4)
 models/classifier.joblib  trained model (re-created by train.py)
 ```
 
@@ -165,14 +180,14 @@ models/classifier.joblib  trained model (re-created by train.py)
 - Known bias: notes containing a time or day lean towards **Study**. This causes the "railway station by 10 AM" mistake and the 3 missed out-of-scope notes ("Doctor's appointment on Tuesday at 4 PM" is predicted Study with confidence 0.72).
 - The uncertain flag catches 9 of 12 out-of-scope notes but also flags 20% of normal notes. The threshold and the search cut-off were chosen on the same small data they are reported on.
 - Semantic search (Version 3) still misses some phrasings: "where am I staying" and "school work" score below the 0.30 cut-off (they appear under *Possibly related*). On the test queries it misses "what do I need to buy?" and "homework deadlines", which hybrid found. Its cut-offs were chosen on only 15 + 8 development queries.
-- Version 2 suits tens to about a hundred users on one machine. SQLite allows one writer at a time (measured: fine for this app's load). No password reset, no login rate limiting, and no HTTPS (it runs locally). See VERSION2.md.
+- Version 2 and 3 suit tens to about a hundred users on one machine (SQLite allows one writer at a time). Version 4 removes that limit with PostgreSQL and several servers, but everything still runs on this computer: the "many machines" setup is shown with several processes and a Python load balancer, not real machines. Not built: password reset, HTTPS, a vector index (pgvector is not installed here). See VERSION4.md.
 
 ## 11. Scaling plan
 
-| | Version 1 (`main`) | Version 2 | **Version 3 (this branch)** | Version 4 (not built) |
-|---|---|---|---|---|
-| Storage | JSON file | SQLite, `user_id` per note | **same, plus a vector per note** | PostgreSQL |
-| Users | none | accounts + login sessions | same | same, plus password reset, rate limiting |
-| Serving | 1 process | `--workers N` on one machine | same | several machines behind a load balancer |
-| Search | TF-IDF + category, rebuilt per query | same, cached per user | **sentence embeddings (by meaning)** | pgvector index for millions of notes |
-| Model | trained once | same | same | log uncertain notes and user corrections, retrain regularly, deploy only if better |
+| | Version 1 (`main`) | Version 2 | Version 3 | **Version 4 (this branch)** | Next |
+|---|---|---|---|---|---|
+| Storage | JSON file | SQLite, `user_id` per note | same, plus a vector per note | **PostgreSQL (or SQLite)** | managed PostgreSQL with replicas |
+| Users | none | accounts + login sessions | same | **+ login rate limiting** | password reset, HTTPS |
+| Serving | 1 process | `--workers N` on one machine | same | **N servers behind a load balancer** | real machines, nginx / cloud balancer |
+| Search | TF-IDF + category, rebuilt per query | same, cached per user | sentence embeddings (by meaning) | same | pgvector index for millions of notes |
+| Model | trained once | same | same | **users' corrections, retrain, deploy only if not worse** | retrain on a schedule |

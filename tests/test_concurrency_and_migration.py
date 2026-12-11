@@ -7,14 +7,12 @@ from pathlib import Path
 
 from smart_notes.auth import UserStore
 from smart_notes.classifier import NoteClassifier
-from smart_notes.db import Database
 from smart_notes.store import NoteStore
 
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_parallel_threads_get_unique_ids_and_lose_nothing(db_path):
-    db = Database(db_path)
+def test_parallel_threads_get_unique_ids_and_lose_nothing(db):
     uid = UserStore(db).register("alice", "Password1!")["id"]
     store, model = NoteStore(db), NoteClassifier.load()
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -26,27 +24,27 @@ def test_parallel_threads_get_unique_ids_and_lose_nothing(db_path):
 WRITER = """
 import sys
 sys.path.insert(0, sys.argv[1])
-from pathlib import Path
-from smart_notes.db import Database
+from smart_notes.db import open_database   # same database as the test (environment variables)
 from smart_notes.store import NoteStore
 from smart_notes.classifier import NoteClassifier
-store, model = NoteStore(Database(Path(sys.argv[2]))), NoteClassifier.load()
+store, model = NoteStore(open_database()), NoteClassifier.load()
 for i in range(25):
-    store.add(1, f"Pay bill {sys.argv[3]}-{i}", model)
+    store.add(1, f"Pay bill {sys.argv[2]}-{i}", model)
 """
 
 
-def test_parallel_processes_lose_nothing(db_path):
-    """Two separate processes (like two server workers) writing at the same time."""
-    UserStore(Database(db_path)).register("alice", "Password1!")
-    procs = [subprocess.Popen([sys.executable, "-c", WRITER, str(ROOT), str(db_path), name]) for name in "AB"]
-    assert all(p.wait(timeout=60) == 0 for p in procs)
-    notes = NoteStore(Database(db_path)).list(1)
+def test_parallel_processes_lose_nothing(db):
+    """Two separate processes (like two servers) writing at the same time."""
+    uid = UserStore(db).register("alice", "Password1!")["id"]
+    assert uid == 1  # the writers add to user 1
+    procs = [subprocess.Popen([sys.executable, "-c", WRITER, str(ROOT), name]) for name in "AB"]
+    assert all(p.wait(timeout=120) == 0 for p in procs)
+    notes = NoteStore(db).list(1)
     assert len(notes) == 50
     assert len({n["id"] for n in notes}) == 50
 
 
-def test_migrate_v1_json_keeps_ids_and_advances_counter(db_path, tmp_path):
+def test_migrate_v1_json_keeps_ids_and_advances_counter(db, tmp_path):
     from migrate_json import migrate
     v1 = {"next_user_id": 4, "notes": [
         {"id": "N001", "text": "My Python test is on Friday at 10 AM.", "category": "Study", "uncertain": False,
@@ -55,7 +53,6 @@ def test_migrate_v1_json_keeps_ids_and_advances_counter(db_path, tmp_path):
          "confidence": 0.28, "source": "user", "created_at": "2026-12-11T09:05:00+00:00"}]}
     path = tmp_path / "notes.json"
     path.write_text(json.dumps(v1), encoding="utf-8")
-    db = Database(db_path)
     uid = UserStore(db).register("alice", "Password1!")["id"]
 
     assert migrate(db, uid, path) == 2

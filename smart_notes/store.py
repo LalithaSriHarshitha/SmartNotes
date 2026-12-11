@@ -11,6 +11,9 @@
   computed once when the note is saved. Notes saved without one (Version 2
   databases, or tools run without the embedding model) get it computed the
   first time their owner searches.
+- Version 4: a user can correct a note's category. The correction is shown
+  from then on, the model's original guess is kept, and retrain.py can learn
+  from all corrections. Works with SQLite and PostgreSQL (see db.py).
 """
 from __future__ import annotations
 
@@ -29,19 +32,21 @@ def make_note(note_id: str, text: str, model: NoteClassifier, source: str) -> di
     p = model.predict(text)
     return {"id": note_id, "text": text, "category": p.category, "uncertain": p.uncertain,
             "confidence": p.confidence, "source": source,
-            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "corrected": False}
 
 
 def _row_to_note(row) -> dict:
     d = dict(row)
     d.pop("user_id", None)
     d["uncertain"] = bool(d["uncertain"])
+    d["corrected"] = bool(d["corrected"])
     return d
 
 
 _INSERT = ("INSERT INTO notes (user_id, id, text, category, uncertain, confidence, source, created_at, embedding) "
            "VALUES (:user_id, :id, :text, :category, :uncertain, :confidence, :source, :created_at, :embedding)")
-_COLUMNS = "id, text, category, uncertain, confidence, source, created_at"
+_COLUMNS = "id, text, category, uncertain, confidence, source, created_at, corrected"
+_ADD_IF_NEW = " ON CONFLICT (user_id, id) DO NOTHING"  # SQLite and PostgreSQL both understand this
 
 
 class NoteStore:
@@ -79,8 +84,11 @@ class NoteStore:
         prediction = make_note("", text, model, source)
         embedding = self._embed([text])[0]
         with self.db.transaction() as con:
-            n = con.execute("SELECT next_note_id FROM users WHERE id = ?", (user_id,)).fetchone()[0]
-            con.execute("UPDATE users SET next_note_id = next_note_id + 1 WHERE id = ?", (user_id,))
+            # One statement both reads and advances the counter. It locks the
+            # user's row (PostgreSQL) or the database (SQLite) until commit,
+            # so two servers can never hand out the same ID.
+            n = con.execute("UPDATE users SET next_note_id = next_note_id + 1 WHERE id = ? "
+                            "RETURNING next_note_id - 1", (user_id,)).fetchone()[0]
             note = {**prediction, "id": f"U{n:04d}"}
             con.execute(_INSERT, {**note, "user_id": user_id, "uncertain": int(note["uncertain"]),
                                   "embedding": embedding})
@@ -89,14 +97,14 @@ class NoteStore:
     def load_starter(self, user_id: int, model: NoteClassifier) -> int:
         notes = [make_note(s["id"], s["text"], model, "starter") for s in load_starter_notes()]
         embeddings = self._embed([n["text"] for n in notes])
+        added = 0
         with self.db.transaction() as con:
-            before = con.total_changes
             for note, embedding in zip(notes, embeddings):
-                # INSERT OR IGNORE: skip IDs this user already has -> no duplicates
-                con.execute(_INSERT.replace("INSERT", "INSERT OR IGNORE", 1),
-                            {**note, "user_id": user_id, "uncertain": int(note["uncertain"]),
-                             "embedding": embedding})
-            return con.total_changes - before
+                # ON CONFLICT DO NOTHING: skip IDs this user already has -> no duplicates
+                added += con.execute(_INSERT + _ADD_IF_NEW,
+                                     {**note, "user_id": user_id, "uncertain": int(note["uncertain"]),
+                                      "embedding": embedding}).rowcount
+        return added
 
     def search_data(self, user_id: int) -> tuple[list[dict], np.ndarray]:
         """The user's notes and their embeddings (one row per note, same order).
@@ -120,6 +128,24 @@ class NoteStore:
                     vectors[i] = from_blob(blob)
         matrix = np.vstack(vectors) if vectors else np.zeros((0, 384), dtype=np.float32)
         return notes, matrix
+
+    def correct(self, user_id: int, note_id: str, category: str) -> dict | None:
+        """Set the note's category to the user's choice. The first correction
+        keeps the model's original guess in predicted_category. A corrected
+        note is no longer Uncertain: a person has decided."""
+        with self.db.transaction() as con:
+            changed = con.execute(
+                "UPDATE notes SET predicted_category = COALESCE(predicted_category, category), "
+                "category = ?, uncertain = 0, corrected = 1 WHERE user_id = ? AND id = ?",
+                (category, user_id, note_id)).rowcount
+        return self.get(user_id, note_id) if changed else None
+
+    def corrections(self) -> list[dict]:
+        """Every user's corrections, for retrain.py: text, the user's category
+        and what the model had predicted."""
+        with self.db.connect() as con:
+            return [dict(r) for r in con.execute(
+                "SELECT text, category, predicted_category FROM notes WHERE corrected = 1 ORDER BY created_at")]
 
     def delete(self, user_id: int, note_id: str) -> bool:
         with self.db.transaction() as con:

@@ -15,23 +15,23 @@ import sys
 from pathlib import Path
 
 from smart_notes.auth import UserStore
-from smart_notes.db import DEFAULT_DB, Database
+from smart_notes.db import open_database
 from smart_notes.json_store import DEFAULT_STORE, JsonNoteStore
 
 
-def migrate(db: Database, user_id: int, json_path: Path) -> int:
+def migrate(db, user_id: int, json_path: Path) -> int:
     notes = JsonNoteStore(json_path).list()
+    added = 0
     with db.transaction() as con:
-        before = con.total_changes
         for n in notes:
-            con.execute(
-                "INSERT OR IGNORE INTO notes (user_id, id, text, category, uncertain, confidence, source, created_at) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            added += con.execute(
+                "INSERT INTO notes (user_id, id, text, category, uncertain, confidence, source, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, id) DO NOTHING",
                 (user_id, n["id"], n["text"], n["category"], int(n["uncertain"]), n["confidence"],
-                 n.get("source", "imported"), n["created_at"]))
-        added = con.total_changes - before
+                 n.get("source", "imported"), n["created_at"])).rowcount
         highest = max((int(n["id"][1:]) for n in notes if n["id"].startswith("U")), default=0)
-        con.execute("UPDATE users SET next_note_id = MAX(next_note_id, ?) WHERE id = ?", (highest + 1, user_id))
+        con.execute("UPDATE users SET next_note_id = CASE WHEN next_note_id > ? THEN next_note_id ELSE ? END "
+                    "WHERE id = ?", (highest + 1, highest + 1, user_id))  # MAX() differs between databases
     return added
 
 
@@ -42,7 +42,7 @@ if __name__ == "__main__":
     a = p.parse_args()
     if not a.file.exists():
         sys.exit(f"No Version 1 notes file at {a.file}")
-    db = Database(Path(os.environ.get("SMART_NOTES_DB", DEFAULT_DB)))
+    db = open_database()
     user = UserStore(db).get_by_username(a.user)
     if user is None:
         sys.exit(f"No user {a.user!r}. Register in the web app first.")

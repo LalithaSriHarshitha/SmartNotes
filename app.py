@@ -1,4 +1,4 @@
-"""Smart Notes Assistant, Version 3: one FastAPI server for the web UI and the API.
+"""Smart Notes Assistant, Version 4: one FastAPI server for the web UI and the API.
 
     python run.py                      then open http://localhost:8000
 
@@ -7,6 +7,9 @@ and /api/search request needs `Authorization: Bearer <token>` (get a token from
 /api/login). POST /classify stays open with no login, as the API contract requires.
 Version 3: search matches by meaning (sentence embeddings, smart_notes/embeddings.py).
 If the embedding model cannot be loaded, search falls back to Version 2's hybrid search.
+Version 4: PostgreSQL (SMART_NOTES_DATABASE_URL) so several servers can share the
+data (cluster.py runs them behind a load balancer); login rate limiting; users can
+correct a note's category, and retrain.py learns from the corrections.
 
 Routes
   GET  /                         web page (static/index.html)
@@ -17,26 +20,33 @@ Routes
   GET  /api/me                   profile: username, name, joined, note counts
   GET  /api/notes?category=X     the logged-in user's notes; X = Study|Money|Travel|Shopping|Uncertain
   POST /api/notes                add a note {"text": ...}
+  PATCH /api/notes/{id}          correct the category {"category": "Travel"}
   DELETE /api/notes/{id}
   POST /api/notes/load-starter   add N001-N012 to this user's notes, no duplicates
   GET  /api/search?q=...         search this user's notes -> {"results", "related", "approach", ...}
 
-Set SMART_NOTES_DB to use another database file (the tests do this), and
-SMART_NOTES_SEARCH=hybrid to switch semantic search off.
+Settings (environment variables)
+  SMART_NOTES_DATABASE_URL  postgresql://... to use PostgreSQL instead of SQLite
+  SMART_NOTES_DB            another SQLite file (the tests do this)
+  SMART_NOTES_SEARCH=hybrid switch semantic search off
+  SMART_NOTES_TRUST_PROXY=1 behind the load balancer: take the client address from
+                            X-Forwarded-For (for login rate limiting)
+  SMART_NOTES_INSTANCE      a name for this server, sent back in the X-Served-By header
 """
 from __future__ import annotations
 
 import os
+import socket
 from contextlib import asynccontextmanager
-from pathlib import Path
+from typing import Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StrictStr, field_validator
 
-from smart_notes.auth import AuthError, UsernameTaken, UserStore
+from smart_notes.auth import AuthError, TooManyAttempts, UsernameTaken, UserStore
 from smart_notes.classifier import LABELS, ROOT, NoteClassifier
-from smart_notes.db import DEFAULT_DB, Database
+from smart_notes.db import open_database
 from smart_notes.embeddings import try_load
 from smart_notes.search import search
 from smart_notes.store import NoteStore
@@ -65,21 +75,47 @@ class Registration(Credentials):
     display_name: StrictStr = Field("", max_length=50)
 
 
+class Correction(BaseModel):
+    category: Literal["Study", "Money", "Travel", "Shopping"]
+
+
 state: dict = {}
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    db = Database(Path(os.environ.get("SMART_NOTES_DB", DEFAULT_DB)))
+    db = open_database()                            # PostgreSQL or SQLite
+    state["db"] = db
     state["model"] = NoteClassifier.load()          # loaded once, not per request
     state["embedder"] = try_load()                  # None -> hybrid search
     state["notes"] = NoteStore(db, state["embedder"])
     state["users"] = UserStore(db)
     yield
+    if hasattr(db, "close"):
+        db.close()
     state.clear()
 
 
-app = FastAPI(title="Smart Notes Assistant v2", lifespan=lifespan)
+app = FastAPI(title="Smart Notes Assistant v4", lifespan=lifespan)
+INSTANCE = os.environ.get("SMART_NOTES_INSTANCE") or f"{socket.gethostname()}-{os.getpid()}"
+
+
+@app.middleware("http")
+async def served_by(request: Request, call_next):
+    """Say which server answered, so load balancing can be seen and tested."""
+    response = await call_next(request)
+    response.headers["X-Served-By"] = INSTANCE
+    return response
+
+
+def client_address(request: Request) -> str:
+    """The caller's address. Behind our load balancer every request comes from
+    127.0.0.1, so the real address is in X-Forwarded-For; that header is only
+    trusted when SMART_NOTES_TRUST_PROXY=1, because a client could fake it."""
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded and os.environ.get("SMART_NOTES_TRUST_PROXY") == "1":
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else ""
 
 
 def _token(authorization: str | None) -> str:
@@ -105,8 +141,9 @@ def index():
 @app.get("/health")
 def health():
     m = state["model"]
-    return {"status": "ok", "version": 3, "model_variant": m.variant, "uncertainty_threshold": m.threshold,
-            "search": "semantic" if state["embedder"] else "hybrid"}
+    return {"status": "ok", "version": 4, "model_variant": m.variant, "uncertainty_threshold": m.threshold,
+            "search": "semantic" if state["embedder"] else "hybrid", "database": state["db"].dialect,
+            "instance": INSTANCE}
 
 
 # ---------------------------------------------------------------- required API (no login)
@@ -130,9 +167,11 @@ def register(c: Registration):
 
 
 @app.post("/api/login")
-def login(c: Credentials):
+def login(c: Credentials, request: Request):
     try:
-        token = state["users"].login(c.username, c.password)
+        token = state["users"].login(c.username, c.password, client_address(request))
+    except TooManyAttempts as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": str(e.retry_after)})
     except AuthError as e:
         raise HTTPException(401, str(e))
     return {"token": token, "username": state["users"].get_by_username(c.username)["username"]}
@@ -165,6 +204,15 @@ def list_notes(category: str | None = Query(None), user: dict = Depends(current_
 @app.post("/api/notes", status_code=201)
 def add_note(note: NoteIn, user: dict = Depends(current_user)):
     return state["notes"].add(user["id"], note.text, state["model"])
+
+
+@app.patch("/api/notes/{note_id}")
+def correct_note(note_id: str, c: Correction, user: dict = Depends(current_user)):
+    """The user says the model got the category wrong (Version 4)."""
+    note = state["notes"].correct(user["id"], note_id, c.category)
+    if note is None:
+        raise HTTPException(404, f"note {note_id} not found")
+    return note
 
 
 @app.delete("/api/notes/{note_id}")

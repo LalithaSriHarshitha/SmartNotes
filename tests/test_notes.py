@@ -1,15 +1,19 @@
 from smart_notes.auth import UserStore
 from smart_notes.classifier import NoteClassifier
-from smart_notes.db import Database
+from smart_notes.db import open_database
 from smart_notes.store import NoteStore
 
 
-def test_saved_note_survives_reload(db_path):
+def test_saved_note_survives_reload(db):
     model = NoteClassifier.load()
-    db = Database(db_path)
     user = UserStore(db).register("alice", "Password1!")
     note = NoteStore(db).add(user["id"], "Call grandma this weekend.", model)
-    reloaded = NoteStore(Database(db_path)).get(user["id"], note["id"])  # fresh objects, as after a restart
+    fresh = open_database()  # fresh objects, as after a restart
+    try:
+        reloaded = NoteStore(fresh).get(user["id"], note["id"])
+    finally:
+        if hasattr(fresh, "close"):
+            fresh.close()
     assert reloaded == note
     assert reloaded["uncertain"] is True
 

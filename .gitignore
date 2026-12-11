@@ -8,3 +8,5 @@ __pycache__/
 venv/
 env/
 .env
+reports/retrain.json
+models/classifier.previous.joblib

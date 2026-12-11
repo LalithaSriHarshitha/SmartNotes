@@ -10,10 +10,10 @@ API contract requires.
 Routes
   GET  /                         web page (static/index.html)
   POST /classify                 {"text": ...} -> {"category", "uncertain", ...}   (no login)
-  POST /api/register             {"username", "password"} -> 201
+  POST /api/register             {"username", "password", "display_name"?} -> 201
   POST /api/login                {"username", "password"} -> {"token", "username"}
   POST /api/logout
-  GET  /api/me
+  GET  /api/me                   profile: username, name, joined, note counts
   GET  /api/notes?category=X     the logged-in user's notes; X = Study|Money|Travel|Shopping|Uncertain
   POST /api/notes                add a note {"text": ...}
   DELETE /api/notes/{id}
@@ -56,6 +56,10 @@ class NoteIn(BaseModel):
 class Credentials(BaseModel):
     username: StrictStr = Field(max_length=30)
     password: StrictStr = Field(max_length=200)
+
+
+class Registration(Credentials):
+    display_name: StrictStr = Field("", max_length=50)
 
 
 state: dict = {}
@@ -110,14 +114,14 @@ def classify(note: NoteIn):
 
 # ---------------------------------------------------------------- accounts
 @app.post("/api/register", status_code=201)
-def register(c: Credentials):
+def register(c: Registration):
     try:
-        user = state["users"].register(c.username, c.password)
+        user = state["users"].register(c.username, c.password, c.display_name)
     except ValueError as e:
         raise HTTPException(400, str(e))
     except UsernameTaken:
         raise HTTPException(409, "That username is already taken.")
-    return {"username": user["username"]}
+    return {"username": user["username"], "display_name": user["display_name"]}
 
 
 @app.post("/api/login")
@@ -137,7 +141,12 @@ def logout(authorization: str | None = Header(None), user: dict = Depends(curren
 
 @app.get("/api/me")
 def me(user: dict = Depends(current_user)):
-    return {"username": user["username"], "notes": state["notes"].count(user["id"])}
+    """Profile: account details plus a summary of the user's notes."""
+    notes = state["notes"].list(user["id"])
+    by_category = {label: sum(n["category"] == label for n in notes) for label in LABELS}
+    return {**state["users"].profile(user["id"]),
+            "notes": len(notes), "by_category": by_category,
+            "uncertain": sum(n["uncertain"] for n in notes)}
 
 
 # ---------------------------------------------------------------- notes (login required)

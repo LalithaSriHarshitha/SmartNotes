@@ -42,7 +42,7 @@ python run.py
 - Other port: `python run.py --port 8080`
 - Several processes (Version 2): `python run.py --workers 4`, then use **http://127.0.0.1:8000**
 
-On first visit, type a username and password and click **Create account** (or **Log in** next time).
+On first visit, open the **Create account** tab and choose a username (3–30 letters, numbers or _) and a password with at least 8 characters, one capital letter, one small letter, one number and one special character. The checklist under the field turns green as each rule is met, and the eye button shows or hides what you typed. Next time, use the **Log in** tab. Once logged in, **Profile** shows your name, join date and note counts, and **Switch / new account** logs out so you can use, or create, another account.
 
 `run.py` starts uvicorn on a socket that accepts both IPv4 and IPv6. With plain `uvicorn app:app` on Windows, every request to `localhost` was delayed about 2 seconds (see AI_WORKFLOW.md). `uvicorn app:app --port 8000` still works if you use `http://127.0.0.1:8000`.
 

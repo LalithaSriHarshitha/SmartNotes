@@ -33,7 +33,7 @@ The JSON result can differ between runs: notes can be silently overwritten inste
 
 **Schema** (`smart_notes/db.py`)
 ```
-users    (id, username UNIQUE case-insensitive, password_hash, next_note_id, created_at)
+users    (id, username UNIQUE case-insensitive, password_hash, display_name, next_note_id, created_at)
 sessions (token_hash PRIMARY KEY, user_id, expires_at)
 notes    (user_id, id, text, category, uncertain, confidence, source, created_at,
           PRIMARY KEY (user_id, id))
@@ -48,6 +48,7 @@ The primary key `(user_id, id)` means each user has their own N001–N012 and th
 - **Passwords:** stored only as `pbkdf2_sha256$200000$<salt>$<hash>`, from the standard library's `hashlib.pbkdf2_hmac` with a random 16-byte salt per user. They are checked with `hmac.compare_digest`, a constant-time comparison.
 - **Sessions:** login returns a random 32-byte token (`secrets.token_urlsafe`). The browser sends it as `Authorization: Bearer <token>`. The database stores only its SHA-256 hash, so a copied database file cannot be used to log in. Sessions expire after 7 days; logout deletes the session.
 - **Isolation:** every note query in `smart_notes/store.py` has `WHERE user_id = ?`. Another user's note looks exactly like a missing one (404), so you cannot even tell that it exists.
+- **Password rules:** at least 8 characters, with a capital letter, a small letter, a number and a special character. The page checks them as you type, and the server checks them again (`password_problems` in `smart_notes/auth.py`), so they cannot be bypassed. The error names the missing rules. Accounts made before the rules existed can still log in.
 - **The same error for an unknown user and a wrong password**, so the login form does not reveal which usernames exist.
 - **The web page** still inserts note text with `textContent`, never as HTML, which matters more now that the token is kept in `localStorage`.
 
@@ -77,7 +78,7 @@ Search results are identical: `python evaluate_search.py` gives the same hit rat
 ## 5. Tests
 
 35 tests (`pytest`), up from 21. New ones cover:
-- passwords stored only as hashes; registration rules (duplicate names, case-insensitive, length); identical errors for wrong password and unknown user
+- passwords stored only as hashes; registration rules (duplicate names, case-insensitive, length, each password rule); profile contents; adding the display_name column to an older database; identical errors for wrong password and unknown user
 - notes and search require login (no token, a fake token, the wrong scheme → 401); `/classify` does not
 - logout ends the session
 - **one user cannot list, search or delete another user's notes**; each user has their own ID sequence and starter notes

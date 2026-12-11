@@ -30,7 +30,7 @@ def client(db_path):
         yield c
 
 
-def login_headers(client, username="alice", password="password123") -> dict:
+def login_headers(client, username="alice", password="Password1!") -> dict:
     """Register (if needed) and log in; return the Authorization header."""
     client.post("/api/register", json={"username": username, "password": password})
     r = client.post("/api/login", json={"username": username, "password": password})

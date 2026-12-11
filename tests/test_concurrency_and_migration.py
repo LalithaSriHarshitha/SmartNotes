@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def test_parallel_threads_get_unique_ids_and_lose_nothing(db_path):
     db = Database(db_path)
-    uid = UserStore(db).register("alice", "password123")["id"]
+    uid = UserStore(db).register("alice", "Password1!")["id"]
     store, model = NoteStore(db), NoteClassifier.load()
     with ThreadPoolExecutor(max_workers=8) as pool:
         ids = list(pool.map(lambda i: store.add(uid, f"Buy item number {i}", model)["id"], range(80)))
@@ -38,7 +38,7 @@ for i in range(25):
 
 def test_parallel_processes_lose_nothing(db_path):
     """Two separate processes (like two server workers) writing at the same time."""
-    UserStore(Database(db_path)).register("alice", "password123")
+    UserStore(Database(db_path)).register("alice", "Password1!")
     procs = [subprocess.Popen([sys.executable, "-c", WRITER, str(ROOT), str(db_path), name]) for name in "AB"]
     assert all(p.wait(timeout=60) == 0 for p in procs)
     notes = NoteStore(Database(db_path)).list(1)
@@ -56,7 +56,7 @@ def test_migrate_v1_json_keeps_ids_and_advances_counter(db_path, tmp_path):
     path = tmp_path / "notes.json"
     path.write_text(json.dumps(v1), encoding="utf-8")
     db = Database(db_path)
-    uid = UserStore(db).register("alice", "password123")["id"]
+    uid = UserStore(db).register("alice", "Password1!")["id"]
 
     assert migrate(db, uid, path) == 2
     assert migrate(db, uid, path) == 0  # running twice adds nothing

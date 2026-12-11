@@ -6,10 +6,10 @@ from smart_notes.auth import hash_password, verify_password
 
 
 def test_password_is_hashed_not_stored(db_path, client):
-    client.post("/api/register", json={"username": "alice", "password": "password123"})
+    client.post("/api/register", json={"username": "alice", "password": "Password1!"})
     import sqlite3
     stored = sqlite3.connect(db_path).execute("SELECT password_hash FROM users").fetchone()[0]
-    assert "password123" not in stored and stored.startswith("pbkdf2_sha256$")
+    assert "Password1!" not in stored and stored.startswith("pbkdf2_sha256$")
 
 
 def test_hash_and_verify():
@@ -20,16 +20,66 @@ def test_hash_and_verify():
 
 
 def test_register_rules(client):
-    assert client.post("/api/register", json={"username": "bob", "password": "password123"}).status_code == 201
-    assert client.post("/api/register", json={"username": "BOB", "password": "password123"}).status_code == 409
-    assert client.post("/api/register", json={"username": "x", "password": "password123"}).status_code == 400
-    assert client.post("/api/register", json={"username": "carol", "password": "short"}).status_code == 400
-    assert client.post("/api/register", json={"username": "a b c", "password": "password123"}).status_code == 400
-    assert client.post("/api/register", json={"username": 5, "password": "password123"}).status_code == 422
+    ok = "Password1!"
+    assert client.post("/api/register", json={"username": "bob", "password": ok}).status_code == 201
+    assert client.post("/api/register", json={"username": "BOB", "password": ok}).status_code == 409
+    assert client.post("/api/register", json={"username": "x", "password": ok}).status_code == 400
+    assert client.post("/api/register", json={"username": "a b c", "password": ok}).status_code == 400
+    assert client.post("/api/register", json={"username": 5, "password": ok}).status_code == 422
+
+
+@pytest.mark.parametrize("weak, missing", [
+    ("Pa1!", "at least 8 characters"),
+    ("password1!", "one capital letter"),
+    ("PASSWORD1!", "one small letter"),
+    ("Password!!", "one number"),
+    ("Password12", "one special character"),
+])
+def test_weak_passwords_are_rejected_with_the_reason(client, weak, missing):
+    r = client.post("/api/register", json={"username": "carol", "password": weak})
+    assert r.status_code == 400
+    assert missing in r.json()["detail"]
+
+
+def test_profile_shows_name_join_date_and_note_counts(client):
+    r = client.post("/api/register", json={"username": "asha", "password": "Password1!",
+                                           "display_name": "  Asha   Rao "})
+    assert r.status_code == 201 and r.json()["display_name"] == "Asha Rao"
+    headers = login_headers(client, "asha")
+    client.post("/api/notes/load-starter", headers=headers)
+    me = client.get("/api/me", headers=headers).json()
+    assert me["username"] == "asha" and me["display_name"] == "Asha Rao"
+    assert me["created_at"][:4].isdigit()
+    assert me["notes"] == 12 == sum(me["by_category"].values())
+    assert set(me["by_category"]) == {"Study", "Money", "Travel", "Shopping"}
+    assert me["active_sessions"] == 1
+
+
+def test_display_name_is_optional_and_limited(client):
+    r = client.post("/api/register", json={"username": "noname", "password": "Password1!"})
+    assert r.status_code == 201 and r.json()["display_name"] == ""
+    long_name = {"username": "longname", "password": "Password1!", "display_name": "x" * 51}
+    assert client.post("/api/register", json=long_name).status_code == 422
+
+
+def test_old_database_gets_display_name_column(tmp_path):
+    """A Version 2 database made before display_name existed keeps working."""
+    import sqlite3
+    from smart_notes.db import Database
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute("CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL UNIQUE "
+                "COLLATE NOCASE, password_hash TEXT NOT NULL, next_note_id INTEGER NOT NULL DEFAULT 1, "
+                "created_at TEXT NOT NULL)")
+    con.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('old', 'x', '2026-12-01')")
+    con.commit(); con.close()
+    Database(path)
+    row = sqlite3.connect(path).execute("SELECT username, display_name FROM users").fetchone()
+    assert row == ("old", "")
 
 
 def test_wrong_password_and_unknown_user_give_same_error(client):
-    client.post("/api/register", json={"username": "alice", "password": "password123"})
+    client.post("/api/register", json={"username": "alice", "password": "Password1!"})
     wrong = client.post("/api/login", json={"username": "alice", "password": "nope-nope"})
     unknown = client.post("/api/login", json={"username": "nobody", "password": "nope-nope"})
     assert wrong.status_code == unknown.status_code == 401

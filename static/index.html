@@ -19,7 +19,41 @@
   .uncertain { background: #fff1c2; color: #7a5a00; margin-left: .3rem; }
   .msg { margin: .5rem 0 0; min-height: 1.2em; } .error { color: #b00020; } .ok { color: #1b6e2a; }
   .muted { color: #777; font-size: .85rem; }
-  #userbar { display: flex; justify-content: space-between; align-items: center; }
+  #userbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+  #userbar .actions button { margin-left: .3rem; }
+
+  /* login / create account */
+  #auth { max-width: 420px; margin: 1.5rem auto; padding: 1.5rem; }
+  .tabs { display: flex; gap: 0; margin-bottom: 1rem; border-bottom: 2px solid #eee; }
+  .tabs button { flex: 1; border: none; background: none; padding: .6rem; font-size: 1rem; color: #666;
+                 border-bottom: 3px solid transparent; margin-bottom: -2px; }
+  .tabs button.active { color: #222; font-weight: 600; border-bottom-color: #333; }
+  .field { margin-bottom: .9rem; }
+  .field label { display: block; font-weight: 600; margin-bottom: .25rem; font-size: .9rem; }
+  .field .hint { color: #777; font-size: .8rem; margin-top: .2rem; }
+  .field input { width: 100%; box-sizing: border-box; padding: .55rem; font-size: 1rem; border: 1px solid #ccc; border-radius: 6px; }
+  .pw { position: relative; }
+  .pw input { padding-right: 2.8rem; }
+  .eye { position: absolute; right: .3rem; top: 50%; transform: translateY(-50%); border: none; background: none;
+         padding: .2rem .4rem; color: #555; line-height: 0; }
+  .eye:hover { color: #000; }
+  .rules { list-style: none; padding: 0; margin: .4rem 0 0; font-size: .82rem; }
+  .rules li { color: #888; margin: .15rem 0; }
+  .rules li::before { content: "○ "; }
+  .rules li.met { color: #1b6e2a; }
+  .rules li.met::before { content: "✓ "; }
+  .primary { width: 100%; padding: .65rem; background: #333; color: #fff; border: none; border-radius: 6px; font-size: 1rem; }
+  .primary:disabled { background: #aaa; cursor: not-allowed; }
+  .switch { text-align: center; font-size: .9rem; margin-top: .8rem; }
+  .link { background: none; border: none; color: #1a56c4; padding: 0; text-decoration: underline; font-size: inherit; }
+
+  /* profile */
+  #profile dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; }
+  #profile dt { color: #666; } #profile dd { margin: 0; font-weight: 600; }
+  .avatar { width: 48px; height: 48px; border-radius: 50%; background: #333; color: #fff; display: inline-flex;
+            align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 600; margin-right: .8rem; }
+  .profile-head { display: flex; align-items: center; margin-bottom: 1rem; }
+  .counts { display: flex; gap: .4rem; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -27,21 +61,92 @@
 <p class="sub">Notes are categorised by a trained TF-IDF + logistic regression model.</p>
 
 <section id="auth" hidden>
-  <h2>Log in or create an account</h2>
-  <form id="auth-form">
-    <input id="username" type="text" placeholder="username" autocomplete="username" maxlength="30">
-    <input id="password" type="password" placeholder="password (8+ characters)" autocomplete="current-password" maxlength="200">
-    <br>
-    <button type="submit" data-action="login">Log in</button>
-    <button type="submit" data-action="register">Create account</button>
+  <div class="tabs">
+    <button type="button" id="tab-login" class="active">Log in</button>
+    <button type="button" id="tab-register">Create account</button>
+  </div>
+
+  <form id="login-form" novalidate>
+    <div class="field">
+      <label for="login-username">Username</label>
+      <input id="login-username" type="text" autocomplete="username" maxlength="30">
+    </div>
+    <div class="field">
+      <label for="login-password">Password</label>
+      <div class="pw">
+        <input id="login-password" type="password" autocomplete="current-password" maxlength="200">
+        <button type="button" class="eye" data-for="login-password" aria-label="Show password" title="Show password"></button>
+      </div>
+    </div>
+    <button type="submit" class="primary">Log in</button>
+    <p class="switch">New here? <button type="button" class="link" data-goto="register">Create an account</button></p>
+  </form>
+
+  <form id="register-form" novalidate hidden>
+    <div class="field">
+      <label for="reg-name">Your name <span class="muted">(optional)</span></label>
+      <input id="reg-name" type="text" autocomplete="name" maxlength="50" placeholder="e.g. Asha Rao">
+    </div>
+    <div class="field">
+      <label for="reg-username">Username</label>
+      <input id="reg-username" type="text" autocomplete="username" maxlength="30" placeholder="e.g. asha_r">
+      <ul class="rules" id="username-rules">
+        <li data-rule="ulen">3 to 30 characters</li>
+        <li data-rule="uchars">only letters, numbers or _ (no spaces)</li>
+      </ul>
+    </div>
+    <div class="field">
+      <label for="reg-password">Password</label>
+      <div class="pw">
+        <input id="reg-password" type="password" autocomplete="new-password" maxlength="200">
+        <button type="button" class="eye" data-for="reg-password" aria-label="Show password" title="Show password"></button>
+      </div>
+      <div class="hint">Your password must have:</div>
+      <ul class="rules" id="password-rules">
+        <li data-rule="len">at least 8 characters</li>
+        <li data-rule="upper">one capital letter (A-Z)</li>
+        <li data-rule="lower">one small letter (a-z)</li>
+        <li data-rule="digit">one number (0-9)</li>
+        <li data-rule="special">one special character (e.g. ! @ # $ %)</li>
+      </ul>
+    </div>
+    <div class="field">
+      <label for="reg-confirm">Confirm password</label>
+      <div class="pw">
+        <input id="reg-confirm" type="password" autocomplete="new-password" maxlength="200">
+        <button type="button" class="eye" data-for="reg-confirm" aria-label="Show password" title="Show password"></button>
+      </div>
+      <ul class="rules"><li id="confirm-rule">both passwords match</li></ul>
+    </div>
+    <button type="submit" class="primary" id="register-btn" disabled>Create account</button>
+    <p class="switch">Already have an account? <button type="button" class="link" data-goto="login">Log in</button></p>
   </form>
   <p id="auth-msg" class="msg"></p>
 </section>
 
 <div id="main" hidden>
 <section id="userbar">
-  <span>Logged in as <b id="who"></b></span>
-  <button id="logout">Log out</button>
+  <span>Logged in as <b id="who"></b> <span class="muted" id="who-user"></span></span>
+  <span class="actions">
+    <button id="profile-btn">Profile</button>
+    <button id="switch-btn" title="Log out and log in with, or create, another account">Switch / new account</button>
+    <button id="logout">Log out</button>
+  </span>
+</section>
+
+<section id="profile" hidden>
+  <div class="profile-head">
+    <span class="avatar" id="p-avatar"></span>
+    <div><div style="font-size:1.15rem;font-weight:600" id="p-name"></div><div class="muted" id="p-username"></div></div>
+  </div>
+  <dl>
+    <dt>Member since</dt><dd id="p-joined"></dd>
+    <dt>Total notes</dt><dd id="p-notes"></dd>
+    <dt>By category</dt><dd><div class="counts" id="p-categories"></div></dd>
+    <dt>Marked Uncertain</dt><dd id="p-uncertain"></dd>
+    <dt>Logged-in sessions</dt><dd id="p-sessions"></dd>
+  </dl>
+  <p class="muted">Your notes are private: other accounts cannot see, search or delete them.</p>
 </section>
 
 <section>
@@ -117,15 +222,20 @@ function showLogin(message) {
   token = null; localStorage.removeItem("smartNotesToken");
   document.getElementById("main").hidden = true;
   document.getElementById("auth").hidden = false;
+  document.getElementById("profile").hidden = true;
+  document.getElementById("profile-btn").textContent = "Profile";
+  currentFilter = "All";
+  for (const id of ["add-msg", "search-msg"]) setMsg(id, "");
+  document.getElementById("search-results").hidden = true;
+  showTab("login");
   setMsg("auth-msg", message || "", message ? "error" : "");
 }
 
-async function showApp() {
-  const res = await api("/api/me");
-  const me = await res.json();
-  document.getElementById("who").textContent = me.username;
+async function showApp(welcome) {
+  await loadProfile();
   document.getElementById("auth").hidden = true;
   document.getElementById("main").hidden = false;
+  setMsg("add-msg", welcome || "", "ok");
   renderFilters();
   loadNotes();
 }
@@ -154,6 +264,7 @@ async function loadNotes() {
     const td = el("td"); td.append(del); tr.append(td);
     tbody.append(tr);
   }
+  if (!document.getElementById("profile").hidden) loadProfile();
   document.getElementById("list-msg").textContent =
     notes.length ? notes.length + " note(s)" : "No notes" + (currentFilter === "All" ? " yet." : " in this filter.");
 }
@@ -168,27 +279,144 @@ function renderFilters() {
   }
 }
 
-document.getElementById("auth-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const action = e.submitter ? e.submitter.dataset.action : "login";
-  const body = JSON.stringify({username: document.getElementById("username").value.trim(),
-                               password: document.getElementById("password").value});
-  const headers = {"Content-Type": "application/json"};
-  if (action === "register") {
-    const r = await fetch("/api/register", {method: "POST", headers, body});
-    if (!r.ok) { setMsg("auth-msg", await errorText(r), "error"); return; }
-  }
-  const res = await fetch("/api/login", {method: "POST", headers, body});
-  if (!res.ok) { setMsg("auth-msg", await errorText(res), "error"); return; }
-  token = (await res.json()).token;
-  localStorage.setItem("smartNotesToken", token);
-  document.getElementById("password").value = "";
-  showApp();
+// ---------------------------------------------------------------- show / hide password
+const EYE = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 19c-7 0-11-7-11-7a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 7 11 7a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';   // fixed icons written by us, not user input
+for (const b of document.querySelectorAll(".eye")) {
+  b.innerHTML = EYE;
+  b.onclick = () => {
+    const input = document.getElementById(b.dataset.for);
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    b.innerHTML = show ? EYE_OFF : EYE;
+    b.title = show ? "Hide password" : "Show password";
+    b.setAttribute("aria-label", b.title);
+  };
+}
+
+// ---------------------------------------------------------------- log in / create account tabs
+function showTab(name) {
+  const register = name === "register";
+  document.getElementById("login-form").hidden = register;
+  document.getElementById("register-form").hidden = !register;
+  document.getElementById("tab-login").classList.toggle("active", !register);
+  document.getElementById("tab-register").classList.toggle("active", register);
+  setMsg("auth-msg", "");
+  document.getElementById(register ? "reg-name" : "login-username").focus();
+}
+document.getElementById("tab-login").onclick = () => showTab("login");
+document.getElementById("tab-register").onclick = () => showTab("register");
+for (const b of document.querySelectorAll("[data-goto]")) b.onclick = () => showTab(b.dataset.goto);
+
+// The same rules are checked again by the server (smart_notes/auth.py).
+const PASSWORD_CHECKS = {
+  len: p => p.length >= 8,
+  upper: p => /[A-Z]/.test(p),
+  lower: p => /[a-z]/.test(p),
+  digit: p => /[0-9]/.test(p),
+  special: p => /[^A-Za-z0-9\s]/.test(p),
+};
+const USERNAME_CHECKS = {
+  ulen: u => u.length >= 3 && u.length <= 30,
+  uchars: u => u.length > 0 && /^[A-Za-z0-9_]+$/.test(u),
 };
 
-document.getElementById("logout").onclick = async () => {
+function checkList(listId, checks, value) {
+  let all = true;
+  for (const li of document.querySelectorAll("#" + listId + " li")) {
+    const ok = checks[li.dataset.rule](value);
+    li.classList.toggle("met", ok);
+    all = all && ok;
+  }
+  return all;
+}
+
+function validateRegister() {
+  const u = document.getElementById("reg-username").value.trim();
+  const p = document.getElementById("reg-password").value;
+  const c = document.getElementById("reg-confirm").value;
+  const userOk = checkList("username-rules", USERNAME_CHECKS, u);
+  const passOk = checkList("password-rules", PASSWORD_CHECKS, p);
+  const match = c.length > 0 && c === p;
+  document.getElementById("confirm-rule").classList.toggle("met", match);
+  document.getElementById("register-btn").disabled = !(userOk && passOk && match);
+}
+for (const id of ["reg-username", "reg-password", "reg-confirm"]) {
+  document.getElementById(id).addEventListener("input", validateRegister);
+}
+
+async function logIn(username, password) {
+  const res = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"},
+                                         body: JSON.stringify({username, password})});
+  if (!res.ok) { setMsg("auth-msg", await errorText(res), "error"); return false; }
+  token = (await res.json()).token;
+  localStorage.setItem("smartNotesToken", token);
+  return true;
+}
+
+function clearAuthForms() {
+  for (const f of ["login-form", "register-form"]) document.getElementById(f).reset();
+  for (const input of document.querySelectorAll(".pw input")) input.type = "password";
+  for (const b of document.querySelectorAll(".eye")) { b.innerHTML = EYE; b.title = "Show password"; }
+  validateRegister();
+}
+
+document.getElementById("login-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("login-username").value.trim();
+  const password = document.getElementById("login-password").value;
+  if (!username || !password) { setMsg("auth-msg", "Please enter your username and password.", "error"); return; }
+  if (await logIn(username, password)) { clearAuthForms(); showApp(); }
+};
+
+document.getElementById("register-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const username = document.getElementById("reg-username").value.trim();
+  const password = document.getElementById("reg-password").value;
+  const display_name = document.getElementById("reg-name").value.trim();
+  const r = await fetch("/api/register", {method: "POST", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify({username, password, display_name})});
+  if (!r.ok) { setMsg("auth-msg", await errorText(r), "error"); return; }
+  if (await logIn(username, password)) { clearAuthForms(); showApp("Account created. Welcome!"); }
+};
+
+async function logOut() {
   try { await api("/api/logout", {method: "POST"}); } catch (_) {}
   showLogin();
+}
+document.getElementById("logout").onclick = logOut;
+document.getElementById("switch-btn").onclick = async () => {
+  await logOut();
+  setMsg("auth-msg", "Logged out. Log in with another account, or create a new one.", "ok");
+};
+
+// ---------------------------------------------------------------- profile
+function initials(name) {
+  return name.split(/[\s_]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+}
+
+async function loadProfile() {
+  const me = await (await api("/api/me")).json();
+  const name = me.display_name || me.username;
+  document.getElementById("who").textContent = name;
+  document.getElementById("who-user").textContent = me.display_name ? "(@" + me.username + ")" : "";
+  document.getElementById("p-avatar").textContent = initials(name);
+  document.getElementById("p-name").textContent = name;
+  document.getElementById("p-username").textContent = "@" + me.username;
+  document.getElementById("p-joined").textContent =
+    new Date(me.created_at).toLocaleDateString(undefined, {day: "numeric", month: "long", year: "numeric"});
+  document.getElementById("p-notes").textContent = me.notes;
+  const box = document.getElementById("p-categories");
+  box.replaceChildren(...Object.entries(me.by_category).map(([c, n]) => el("span", c + ": " + n, "badge")));
+  document.getElementById("p-uncertain").textContent = me.uncertain;
+  document.getElementById("p-sessions").textContent = me.active_sessions;
+}
+
+document.getElementById("profile-btn").onclick = () => {
+  const p = document.getElementById("profile");
+  p.hidden = !p.hidden;
+  document.getElementById("profile-btn").textContent = p.hidden ? "Profile" : "Hide profile";
+  if (!p.hidden) loadProfile();
 };
 
 document.getElementById("add-form").onsubmit = async (e) => {

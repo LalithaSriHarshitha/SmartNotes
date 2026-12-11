@@ -74,7 +74,7 @@ def concurrency_test(tmp: Path) -> None:
     print(f"   Version 1 JSON  : {saved} notes saved, writer exit codes {codes}, {secs:.1f} s")
 
     db_path = tmp / "notes.db"
-    UserStore(Database(db_path)).register("bench", "password123")
+    UserStore(Database(db_path)).register("bench", "Password1!")
     secs, codes = run_writers(SQLITE_WRITER, db_path)
     notes = NoteStore(Database(db_path)).list(1)
     print(f"   Version 2 SQLite: {len(notes)} notes saved, {len({n['id'] for n in notes})} unique IDs, "

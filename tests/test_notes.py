@@ -7,7 +7,7 @@ from smart_notes.store import NoteStore
 def test_saved_note_survives_reload(db_path):
     model = NoteClassifier.load()
     db = Database(db_path)
-    user = UserStore(db).register("alice", "password123")
+    user = UserStore(db).register("alice", "Password1!")
     note = NoteStore(db).add(user["id"], "Call grandma this weekend.", model)
     reloaded = NoteStore(Database(db_path)).get(user["id"], note["id"])  # fresh objects, as after a restart
     assert reloaded == note

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,
     username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
+    display_name  TEXT NOT NULL DEFAULT '',          -- optional name shown in the profile
     next_note_id  INTEGER NOT NULL DEFAULT 1,      -- counter for U0001, U0002, ...
     created_at    TEXT NOT NULL
 );
@@ -60,6 +61,10 @@ class Database:
             # WAL lets readers keep reading while one writer writes.
             con.execute("PRAGMA journal_mode=WAL")
             con.executescript(SCHEMA)
+            # Databases created before display_name existed get the new column.
+            columns = {r["name"] for r in con.execute("PRAGMA table_info(users)")}
+            if "display_name" not in columns:
+                con.execute("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def connect(self):

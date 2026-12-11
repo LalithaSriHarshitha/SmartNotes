@@ -21,7 +21,23 @@ from .db import Database
 PBKDF2_ITERATIONS = 200_000
 SESSION_DAYS = 7
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_]{3,30}$")
+USERNAME_RULE = "Username must be 3-30 characters: letters, numbers or _ (no spaces)."
 MIN_PASSWORD = 8
+MAX_DISPLAY_NAME = 50
+
+# (check, message) pairs. The web page shows the same rules as a live checklist.
+PASSWORD_RULES = [
+    (lambda p: len(p) >= MIN_PASSWORD, f"at least {MIN_PASSWORD} characters"),
+    (lambda p: any(c.isupper() for c in p), "one capital letter (A-Z)"),
+    (lambda p: any(c.islower() for c in p), "one small letter (a-z)"),
+    (lambda p: any(c.isdigit() for c in p), "one number (0-9)"),
+    (lambda p: any(not c.isalnum() and not c.isspace() for c in p), "one special character (e.g. ! @ # $ %)"),
+]
+
+
+def password_problems(password: str) -> list[str]:
+    """The rules this password does not meet (empty list = strong enough)."""
+    return [message for check, message in PASSWORD_RULES if not check(password)]
 
 
 class AuthError(Exception):
@@ -56,16 +72,21 @@ class UserStore:
     def __init__(self, db: Database):
         self.db = db
 
-    def register(self, username: str, password: str) -> dict:
+    def register(self, username: str, password: str, display_name: str = "") -> dict:
         if not USERNAME_RE.match(username):
-            raise ValueError("Username must be 3-30 characters: letters, digits or _.")
-        if len(password) < MIN_PASSWORD:
-            raise ValueError(f"Password must be at least {MIN_PASSWORD} characters.")
+            raise ValueError(USERNAME_RULE)
+        missing = password_problems(password)
+        if missing:
+            raise ValueError("Password needs " + ", ".join(missing) + ".")
+        display_name = " ".join(display_name.split())  # trim and collapse spaces
+        if len(display_name) > MAX_DISPLAY_NAME:
+            raise ValueError(f"Name must be at most {MAX_DISPLAY_NAME} characters.")
         try:
             with self.db.transaction() as con:
-                cur = con.execute("INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
-                                  (username, hash_password(password), _now().isoformat(timespec="seconds")))
-                return {"id": cur.lastrowid, "username": username}
+                cur = con.execute(
+                    "INSERT INTO users (username, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)",
+                    (username, hash_password(password), display_name, _now().isoformat(timespec="seconds")))
+                return {"id": cur.lastrowid, "username": username, "display_name": display_name}
         except sqlite3.IntegrityError as e:  # the UNIQUE constraint on username
             raise UsernameTaken(username) from e
 
@@ -73,6 +94,14 @@ class UserStore:
         with self.db.connect() as con:
             row = con.execute("SELECT id, username FROM users WHERE username = ?", (username,)).fetchone()
         return dict(row) if row else None
+
+    def profile(self, user_id: int) -> dict:
+        with self.db.connect() as con:
+            row = con.execute("SELECT username, display_name, created_at FROM users WHERE id = ?",
+                              (user_id,)).fetchone()
+            sessions = con.execute("SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at > ?",
+                                   (user_id, _now().isoformat(timespec="seconds"))).fetchone()[0]
+        return {**dict(row), "active_sessions": sessions}
 
     def login(self, username: str, password: str) -> str:
         """Check the password and return a new session token."""

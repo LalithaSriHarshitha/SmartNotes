@@ -21,7 +21,7 @@ import sys
 from smart_notes.classifier import ROOT, NoteClassifier
 from smart_notes.data import load_starter_notes
 from smart_notes.search import APPROACHES, content_words, search
-from smart_notes.store import NoteStore
+from smart_notes.store import make_note
 
 EVALUATED = APPROACHES + ["category"]
 
@@ -30,7 +30,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     model = NoteClassifier.load()
     # Notes carry their predicted category, exactly as the app stores them.
-    notes = [NoteStore._make_note(s["id"], s["text"], model, "starter") for s in load_starter_notes()]
+    notes = [make_note(s["id"], s["text"], model, "starter") for s in load_starter_notes()]
     by_id = {n["id"]: n for n in notes}
     queries = json.loads((ROOT / "data" / "search_queries.json").read_text(encoding="utf-8"))
     no_match = json.loads((ROOT / "data" / "search_no_match_queries.json").read_text(encoding="utf-8"))

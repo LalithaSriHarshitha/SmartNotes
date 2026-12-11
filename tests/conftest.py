@@ -16,15 +16,28 @@ def pytest_sessionstart(session):
 
 
 @pytest.fixture
-def store_path(tmp_path, monkeypatch):
-    """Each test gets its own empty notes file, never the real storage/notes.json."""
-    path = tmp_path / "notes.json"
-    monkeypatch.setenv("SMART_NOTES_STORE", str(path))
+def db_path(tmp_path, monkeypatch):
+    """Each test gets its own empty database, never the real storage/notes.db."""
+    path = tmp_path / "notes.db"
+    monkeypatch.setenv("SMART_NOTES_DB", str(path))
     return path
 
 
 @pytest.fixture
-def client(store_path):
+def client(db_path):
     from app import app
     with TestClient(app) as c:  # `with` runs startup, which loads the model
         yield c
+
+
+def login_headers(client, username="alice", password="password123") -> dict:
+    """Register (if needed) and log in; return the Authorization header."""
+    client.post("/api/register", json={"username": username, "password": password})
+    r = client.post("/api/login", json={"username": username, "password": password})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+@pytest.fixture
+def auth(client):
+    return login_headers(client)

@@ -9,7 +9,8 @@
   h1 { margin-bottom: .2rem; } .sub { color: #666; margin-top: 0; }
   section { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
   h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
-  input[type=text] { width: 70%; padding: .5rem; font-size: 1rem; }
+  input[type=text], input[type=password] { width: 70%; padding: .5rem; font-size: 1rem; }
+  #auth input { width: 220px; margin: 0 .4rem .4rem 0; }
   button { padding: .45rem .8rem; font-size: .95rem; cursor: pointer; }
   .filters button.active { background: #333; color: #fff; }
   table { width: 100%; border-collapse: collapse; }
@@ -18,11 +19,30 @@
   .uncertain { background: #fff1c2; color: #7a5a00; margin-left: .3rem; }
   .msg { margin: .5rem 0 0; min-height: 1.2em; } .error { color: #b00020; } .ok { color: #1b6e2a; }
   .muted { color: #777; font-size: .85rem; }
+  #userbar { display: flex; justify-content: space-between; align-items: center; }
 </style>
 </head>
 <body>
 <h1>Smart Notes Assistant</h1>
 <p class="sub">Notes are categorised by a trained TF-IDF + logistic regression model.</p>
+
+<section id="auth" hidden>
+  <h2>Log in or create an account</h2>
+  <form id="auth-form">
+    <input id="username" type="text" placeholder="username" autocomplete="username" maxlength="30">
+    <input id="password" type="password" placeholder="password (8+ characters)" autocomplete="current-password" maxlength="200">
+    <br>
+    <button type="submit" data-action="login">Log in</button>
+    <button type="submit" data-action="register">Create account</button>
+  </form>
+  <p id="auth-msg" class="msg"></p>
+</section>
+
+<div id="main" hidden>
+<section id="userbar">
+  <span>Logged in as <b id="who"></b></span>
+  <button id="logout">Log out</button>
+</section>
 
 <section>
   <h2>Add a note</h2>
@@ -54,27 +74,18 @@
     <thead><tr><th>ID</th><th>Note</th><th>Category</th><th>Confidence</th><th></th></tr></thead><tbody></tbody>
   </table>
 </section>
+</div>
 
 <script>
 const FILTERS = ["All", "Study", "Money", "Travel", "Shopping", "Uncertain"];
 let currentFilter = "All";
+let token = localStorage.getItem("smartNotesToken");
 
 function el(tag, text, cls) {           // build elements with textContent (no HTML injection)
   const e = document.createElement(tag);
   if (text !== undefined) e.textContent = text;
   if (cls) e.className = cls;
   return e;
-}
-
-function categoryCell(note) {
-  const td = el("td");
-  td.append(el("span", note.category, "badge"));
-  if (note.uncertain) {
-    const u = el("span", "Uncertain", "badge uncertain");
-    u.title = "The model is not confident; this note may fit none of the four categories.";
-    td.append(u);
-  }
-  return td;
 }
 
 function setMsg(id, text, kind) {
@@ -91,17 +102,55 @@ async function errorText(res) {
   return "Request failed (HTTP " + res.status + ").";
 }
 
+// fetch with the login token; a 401 (expired/invalid session) returns to the login screen
+async function api(url, options = {}) {
+  options.headers = Object.assign({}, options.headers, token ? {"Authorization": "Bearer " + token} : {});
+  const res = await fetch(url, options);
+  if (res.status === 401 && !url.startsWith("/api/login")) {
+    showLogin("Your session has ended. Please log in again.");
+    throw new Error("not logged in");
+  }
+  return res;
+}
+
+function showLogin(message) {
+  token = null; localStorage.removeItem("smartNotesToken");
+  document.getElementById("main").hidden = true;
+  document.getElementById("auth").hidden = false;
+  setMsg("auth-msg", message || "", message ? "error" : "");
+}
+
+async function showApp() {
+  const res = await api("/api/me");
+  const me = await res.json();
+  document.getElementById("who").textContent = me.username;
+  document.getElementById("auth").hidden = true;
+  document.getElementById("main").hidden = false;
+  renderFilters();
+  loadNotes();
+}
+
+function categoryCell(note) {
+  const td = el("td");
+  td.append(el("span", note.category, "badge"));
+  if (note.uncertain) {
+    const u = el("span", "Uncertain", "badge uncertain");
+    u.title = "The model is not confident; this note may fit none of the four categories.";
+    td.append(u);
+  }
+  return td;
+}
+
 async function loadNotes() {
   const q = currentFilter === "All" ? "" : "?category=" + encodeURIComponent(currentFilter);
-  const res = await fetch("/api/notes" + q);
-  const notes = await res.json();
+  const notes = await (await api("/api/notes" + q)).json();
   const tbody = document.querySelector("#notes tbody");
   tbody.replaceChildren();
   for (const n of notes) {
     const tr = el("tr");
     tr.append(el("td", n.id), el("td", n.text), categoryCell(n), el("td", (n.confidence * 100).toFixed(0) + "%"));
     const del = el("button", "Delete");
-    del.onclick = async () => { await fetch("/api/notes/" + encodeURIComponent(n.id), {method: "DELETE"}); loadNotes(); };
+    del.onclick = async () => { await api("/api/notes/" + encodeURIComponent(n.id), {method: "DELETE"}); loadNotes(); };
     const td = el("td"); td.append(del); tr.append(td);
     tbody.append(tr);
   }
@@ -119,12 +168,35 @@ function renderFilters() {
   }
 }
 
+document.getElementById("auth-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const action = e.submitter ? e.submitter.dataset.action : "login";
+  const body = JSON.stringify({username: document.getElementById("username").value.trim(),
+                               password: document.getElementById("password").value});
+  const headers = {"Content-Type": "application/json"};
+  if (action === "register") {
+    const r = await fetch("/api/register", {method: "POST", headers, body});
+    if (!r.ok) { setMsg("auth-msg", await errorText(r), "error"); return; }
+  }
+  const res = await fetch("/api/login", {method: "POST", headers, body});
+  if (!res.ok) { setMsg("auth-msg", await errorText(res), "error"); return; }
+  token = (await res.json()).token;
+  localStorage.setItem("smartNotesToken", token);
+  document.getElementById("password").value = "";
+  showApp();
+};
+
+document.getElementById("logout").onclick = async () => {
+  try { await api("/api/logout", {method: "POST"}); } catch (_) {}
+  showLogin();
+};
+
 document.getElementById("add-form").onsubmit = async (e) => {
   e.preventDefault();
   const input = document.getElementById("note-text");
   if (!input.value.trim()) { setMsg("add-msg", "Please type a note before saving.", "error"); return; }
-  const res = await fetch("/api/notes", {method: "POST", headers: {"Content-Type": "application/json"},
-                                         body: JSON.stringify({text: input.value})});
+  const res = await api("/api/notes", {method: "POST", headers: {"Content-Type": "application/json"},
+                                       body: JSON.stringify({text: input.value})});
   if (!res.ok) { setMsg("add-msg", await errorText(res), "error"); return; }
   const note = await res.json();
   setMsg("add-msg", `Saved ${note.id} as ${note.category}` +
@@ -134,8 +206,7 @@ document.getElementById("add-form").onsubmit = async (e) => {
 };
 
 document.getElementById("load-starter").onclick = async () => {
-  const res = await fetch("/api/notes/load-starter", {method: "POST"});
-  const body = await res.json();
+  const body = await (await api("/api/notes/load-starter", {method: "POST"})).json();
   setMsg("add-msg", `Added ${body.added} sample note(s); ${body.total} notes in total.`, "ok");
   loadNotes();
 };
@@ -145,7 +216,7 @@ document.getElementById("search-form").onsubmit = async (e) => {
   const q = document.getElementById("search-text").value;
   const table = document.getElementById("search-results");
   if (!q.trim()) { setMsg("search-msg", "Please type something to search for.", "error"); table.hidden = true; return; }
-  const res = await fetch("/api/search?q=" + encodeURIComponent(q));
+  const res = await api("/api/search?q=" + encodeURIComponent(q));
   if (!res.ok) { setMsg("search-msg", await errorText(res), "error"); table.hidden = true; return; }
   const body = await res.json();
   const tbody = table.querySelector("tbody");
@@ -159,8 +230,7 @@ document.getElementById("search-form").onsubmit = async (e) => {
   setMsg("search-msg", body.message || body.results.length + " result(s), best match first.", body.message ? "error" : "");
 };
 
-renderFilters();
-loadNotes();
+if (token) { showApp().catch(() => {}); } else { showLogin(); }
 </script>
 </body>
 </html>

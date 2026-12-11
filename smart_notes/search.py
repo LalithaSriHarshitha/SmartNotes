@@ -15,6 +15,7 @@ query returns nothing instead of a list of unrelated notes.
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 
 import numpy as np
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
@@ -47,16 +48,28 @@ def keyword_scores(query: str, notes: list[dict]) -> np.ndarray:
     return np.array([len(q & {_stem(w) for w in content_words(n["text"])}) / len(q) for n in notes])
 
 
-def tfidf_scores(query: str, notes: list[dict]) -> np.ndarray:
-    docs = [" ".join(content_words(n["text"])) for n in notes]
-    q = " ".join(content_words(query))
-    if not q:
-        return np.zeros(len(notes))
+@lru_cache(maxsize=256)
+def _index(texts: tuple[str, ...]):
+    """Fit the TF-IDF search index for one set of notes and keep it (Version 2).
+
+    The key is the exact tuple of note texts, so the cache can never return an
+    out-of-date index: adding, editing or deleting a note changes the key and
+    the index is rebuilt. Repeat searches over unchanged notes skip the refit.
+    Up to 256 indexes (roughly: active users) are kept per server process.
+    """
     vec = FeatureUnion([
         ("word", TfidfVectorizer(sublinear_tf=True)),
         ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True)),
     ])
-    X = vec.fit_transform(docs)
+    X = vec.fit_transform([" ".join(content_words(t)) for t in texts])
+    return vec, X
+
+
+def tfidf_scores(query: str, notes: list[dict]) -> np.ndarray:
+    q = " ".join(content_words(query))
+    if not q:
+        return np.zeros(len(notes))
+    vec, X = _index(tuple(n["text"] for n in notes))
     return cosine_similarity(vec.transform([q]), X)[0]  # in [0, 1]
 
 

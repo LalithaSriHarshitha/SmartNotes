@@ -1,90 +1,89 @@
-"""Persistent note storage in a single JSON file.
+"""Note storage in SQLite (Version 2). Every operation is for one user.
 
-- User notes get IDs U0001, U0002, ... so they can never collide with the
-  starter IDs N001-N012.
-- The file is re-read on every operation, so the web server and the
-  `load_starter.py` command always see the same notes.
-- Writes go to a temporary file that then replaces the real one, so a crash
-  mid-write cannot leave a half-written notes file.
+- Each user has their own notes; one user can never read, search or delete
+  another user's notes (every query has `WHERE user_id = ?`).
+- Each user's own notes get IDs U0001, U0002, ... from a counter stored in
+  the users table, so IDs never collide with the starter IDs N001-N012 and are
+  never reused after a delete.
+- Each user can load the 12 starter notes into their account; loading twice
+  adds nothing.
 """
 from __future__ import annotations
 
-import json
-import os
-import threading
 from datetime import datetime, timezone
-from pathlib import Path
 
-from .classifier import ROOT, NoteClassifier
+from .classifier import NoteClassifier
 from .data import load_starter_notes
+from .db import Database
 
-DEFAULT_STORE = ROOT / "storage" / "notes.json"
+
+def make_note(note_id: str, text: str, model: NoteClassifier, source: str) -> dict:
+    """Classify a note and build its record (also used by evaluate_search.py)."""
+    p = model.predict(text)
+    return {"id": note_id, "text": text, "category": p.category, "uncertain": p.uncertain,
+            "confidence": p.confidence, "source": source,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+
+def _row_to_note(row) -> dict:
+    d = dict(row)
+    d.pop("user_id", None)
+    d["uncertain"] = bool(d["uncertain"])
+    return d
+
+
+_INSERT = ("INSERT INTO notes (user_id, id, text, category, uncertain, confidence, source, created_at) "
+           "VALUES (:user_id, :id, :text, :category, :uncertain, :confidence, :source, :created_at)")
+_COLUMNS = "id, text, category, uncertain, confidence, source, created_at"
 
 
 class NoteStore:
-    def __init__(self, path: Path = DEFAULT_STORE):
-        self.path = Path(path)
-        self._lock = threading.Lock()
+    def __init__(self, db: Database):
+        self.db = db
 
-    # --- file I/O ---
-    def _read(self) -> dict:
-        if not self.path.exists():
-            return {"next_user_id": 1, "notes": []}
-        return json.loads(self.path.read_text(encoding="utf-8"))
-
-    def _write(self, state: dict) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, self.path)
-
-    # --- public API ---
-    def list(self, category: str | None = None) -> list[dict]:
-        notes = self._read()["notes"]
+    def list(self, user_id: int, category: str | None = None) -> list[dict]:
+        sql, args = f"SELECT {_COLUMNS} FROM notes WHERE user_id = ?", [user_id]
         if category == "Uncertain":
-            return [n for n in notes if n["uncertain"]]
-        if category:
-            return [n for n in notes if n["category"] == category]
-        return notes
+            sql += " AND uncertain = 1"
+        elif category:
+            sql += " AND category = ?"
+            args.append(category)
+        sql += " ORDER BY created_at, id"
+        with self.db.connect() as con:
+            return [_row_to_note(r) for r in con.execute(sql, args)]
 
-    def get(self, note_id: str) -> dict | None:
-        return next((n for n in self._read()["notes"] if n["id"] == note_id), None)
+    def get(self, user_id: int, note_id: str) -> dict | None:
+        with self.db.connect() as con:
+            row = con.execute(f"SELECT {_COLUMNS} FROM notes WHERE user_id = ? AND id = ?",
+                              (user_id, note_id)).fetchone()
+        return _row_to_note(row) if row else None
 
-    def add(self, text: str, model: NoteClassifier) -> dict:
+    def add(self, user_id: int, text: str, model: NoteClassifier, source: str = "user") -> dict:
         text = text.strip()
         if not text:
             raise ValueError("Note text is empty.")
-        with self._lock:
-            state = self._read()
-            note = self._make_note(f"U{state['next_user_id']:04d}", text, model, "user")
-            state["next_user_id"] += 1
-            state["notes"].append(note)
-            self._write(state)
+        prediction = make_note("", text, model, source)  # classify before taking the write lock
+        with self.db.transaction() as con:
+            n = con.execute("SELECT next_note_id FROM users WHERE id = ?", (user_id,)).fetchone()[0]
+            con.execute("UPDATE users SET next_note_id = next_note_id + 1 WHERE id = ?", (user_id,))
+            note = {**prediction, "id": f"U{n:04d}"}
+            con.execute(_INSERT, {**note, "user_id": user_id, "uncertain": int(note["uncertain"])})
         return note
 
-    def load_starter(self, model: NoteClassifier) -> int:
-        """Add the starter notes with their original IDs. Already-present IDs
-        are skipped, so running this twice creates no duplicates."""
-        with self._lock:
-            state = self._read()
-            existing = {n["id"] for n in state["notes"]}
-            added = [self._make_note(s["id"], s["text"], model, "starter")
-                     for s in load_starter_notes() if s["id"] not in existing]
-            state["notes"].extend(added)
-            self._write(state)
-        return len(added)
+    def load_starter(self, user_id: int, model: NoteClassifier) -> int:
+        notes = [make_note(s["id"], s["text"], model, "starter") for s in load_starter_notes()]
+        with self.db.transaction() as con:
+            before = con.total_changes
+            for note in notes:
+                # INSERT OR IGNORE: skip IDs this user already has -> no duplicates
+                con.execute(_INSERT.replace("INSERT", "INSERT OR IGNORE", 1),
+                            {**note, "user_id": user_id, "uncertain": int(note["uncertain"])})
+            return con.total_changes - before
 
-    def delete(self, note_id: str) -> bool:
-        with self._lock:
-            state = self._read()
-            before = len(state["notes"])
-            state["notes"] = [n for n in state["notes"] if n["id"] != note_id]
-            self._write(state)
-            return len(state["notes"]) < before
+    def delete(self, user_id: int, note_id: str) -> bool:
+        with self.db.transaction() as con:
+            return con.execute("DELETE FROM notes WHERE user_id = ? AND id = ?", (user_id, note_id)).rowcount > 0
 
-    @staticmethod
-    def _make_note(note_id: str, text: str, model: NoteClassifier, source: str) -> dict:
-        p = model.predict(text)
-        return {"id": note_id, "text": text, "category": p.category, "uncertain": p.uncertain,
-                "confidence": p.confidence, "source": source,
-                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    def count(self, user_id: int) -> int:
+        with self.db.connect() as con:
+            return con.execute("SELECT COUNT(*) FROM notes WHERE user_id = ?", (user_id,)).fetchone()[0]

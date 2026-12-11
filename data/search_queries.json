@@ -1,0 +1,17 @@
+[
+  {"query": "when is my flight?", "expected": ["N003"]},
+  {"query": "hotel", "expected": ["N007"]},
+  {"query": "what do I need to buy?", "expected": ["N004", "N012"]},
+  {"query": "electricity bill", "expected": ["N002"]},
+  {"query": "Python test", "expected": ["N001"]},
+  {"query": "exam on Friday", "expected": ["N001"]},
+  {"query": "Jaipur", "expected": ["N007"]},
+  {"query": "savings", "expected": ["N006"]},
+  {"query": "trip", "expected": ["N011", "N003", "N007"]},
+  {"query": "money transfer", "expected": ["N006"]},
+  {"query": "groceries", "expected": ["N012"]},
+  {"query": "train journey", "expected": ["N011"]},
+  {"query": "refund broken earphones", "expected": ["N008"]},
+  {"query": "housing payment", "expected": ["N010"]},
+  {"query": "homework deadlines", "expected": ["N005", "N009"]}
+]

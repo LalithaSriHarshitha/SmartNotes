@@ -1,0 +1,10 @@
+# runtime data (your saved notes) - not part of the repo
+storage/
+# python / tooling
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+env/
+.env

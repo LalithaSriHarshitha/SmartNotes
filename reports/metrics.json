@@ -1,0 +1,62 @@
+{
+  "train_rows": 156,
+  "validation_rows": 50,
+  "seed": 42,
+  "baseline_majority": {
+    "accuracy": 0.3,
+    "macro_f1": 0.1154
+  },
+  "baseline_keyword rules": {
+    "accuracy": 0.56,
+    "macro_f1": 0.5295
+  },
+  "cv_ordinary_first_model": 0.9602,
+  "cv_grouped": {
+    "word": 0.5646,
+    "word-stop": 0.7374,
+    "char": 0.6877,
+    "word+char": 0.6853,
+    "word+char-stop": 0.7854
+  },
+  "chosen_variant": "word+char-stop",
+  "first_model": {
+    "accuracy": 0.64,
+    "macro_f1": 0.6659
+  },
+  "final_model": {
+    "accuracy": 0.88,
+    "macro_f1": 0.8765
+  },
+  "validation_mistakes": [
+    {
+      "text": "I must reach the railway station by 10 AM.",
+      "true": "Travel",
+      "pred": "Study"
+    },
+    {
+      "text": "Our return journey from Jaipur is on Wednesday.",
+      "true": "Travel",
+      "pred": "Shopping"
+    },
+    {
+      "text": "I must reach the railway station by 2 PM.",
+      "true": "Travel",
+      "pred": "Study"
+    },
+    {
+      "text": "Put snacks and cleaning items in the cart.",
+      "true": "Shopping",
+      "pred": "Travel"
+    },
+    {
+      "text": "I must reach the railway station by 8 AM.",
+      "true": "Travel",
+      "pred": "Study"
+    },
+    {
+      "text": "Our return journey from Jaipur is on Friday.",
+      "true": "Travel",
+      "pred": "Shopping"
+    }
+  ]
+}

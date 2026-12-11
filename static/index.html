@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Notes Assistant</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { margin-bottom: .2rem; } .sub { color: #666; margin-top: 0; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 .6rem; }
+  input[type=text] { width: 70%; padding: .5rem; font-size: 1rem; }
+  button { padding: .45rem .8rem; font-size: .95rem; cursor: pointer; }
+  .filters button.active { background: #333; color: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: .4rem; border-bottom: 1px solid #eee; vertical-align: top; }
+  .badge { display: inline-block; padding: .1rem .5rem; border-radius: 10px; font-size: .8rem; background: #e8eefc; }
+  .uncertain { background: #fff1c2; color: #7a5a00; margin-left: .3rem; }
+  .msg { margin: .5rem 0 0; min-height: 1.2em; } .error { color: #b00020; } .ok { color: #1b6e2a; }
+  .muted { color: #777; font-size: .85rem; }
+</style>
+</head>
+<body>
+<h1>Smart Notes Assistant</h1>
+<p class="sub">Notes are categorised by a trained TF-IDF + logistic regression model.</p>
+
+<section>
+  <h2>Add a note</h2>
+  <form id="add-form">
+    <input id="note-text" type="text" placeholder="e.g. My Python exam is on Friday at 10 AM." maxlength="5000">
+    <button type="submit">Save</button>
+  </form>
+  <p id="add-msg" class="msg"></p>
+  <button id="load-starter">Load sample notes (N001–N012)</button>
+</section>
+
+<section>
+  <h2>Search</h2>
+  <form id="search-form">
+    <input id="search-text" type="text" placeholder="e.g. hotel, or: what do I need to buy?">
+    <button type="submit">Search</button>
+  </form>
+  <p id="search-msg" class="msg"></p>
+  <table id="search-results" hidden>
+    <thead><tr><th>ID</th><th>Note</th><th>Category</th><th>Score</th></tr></thead><tbody></tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Saved notes</h2>
+  <div class="filters" id="filters"></div>
+  <p id="list-msg" class="muted"></p>
+  <table id="notes">
+    <thead><tr><th>ID</th><th>Note</th><th>Category</th><th>Confidence</th><th></th></tr></thead><tbody></tbody>
+  </table>
+</section>
+
+<script>
+const FILTERS = ["All", "Study", "Money", "Travel", "Shopping", "Uncertain"];
+let currentFilter = "All";
+
+function el(tag, text, cls) {           // build elements with textContent (no HTML injection)
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+
+function categoryCell(note) {
+  const td = el("td");
+  td.append(el("span", note.category, "badge"));
+  if (note.uncertain) {
+    const u = el("span", "Uncertain", "badge uncertain");
+    u.title = "The model is not confident; this note may fit none of the four categories.";
+    td.append(u);
+  }
+  return td;
+}
+
+function setMsg(id, text, kind) {
+  const p = document.getElementById(id);
+  p.textContent = text; p.className = "msg " + (kind || "");
+}
+
+async function errorText(res) {
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") return body.detail;
+    if (Array.isArray(body.detail)) return body.detail.map(d => d.msg).join("; ");
+  } catch (_) {}
+  return "Request failed (HTTP " + res.status + ").";
+}
+
+async function loadNotes() {
+  const q = currentFilter === "All" ? "" : "?category=" + encodeURIComponent(currentFilter);
+  const res = await fetch("/api/notes" + q);
+  const notes = await res.json();
+  const tbody = document.querySelector("#notes tbody");
+  tbody.replaceChildren();
+  for (const n of notes) {
+    const tr = el("tr");
+    tr.append(el("td", n.id), el("td", n.text), categoryCell(n), el("td", (n.confidence * 100).toFixed(0) + "%"));
+    const del = el("button", "Delete");
+    del.onclick = async () => { await fetch("/api/notes/" + encodeURIComponent(n.id), {method: "DELETE"}); loadNotes(); };
+    const td = el("td"); td.append(del); tr.append(td);
+    tbody.append(tr);
+  }
+  document.getElementById("list-msg").textContent =
+    notes.length ? notes.length + " note(s)" : "No notes" + (currentFilter === "All" ? " yet." : " in this filter.");
+}
+
+function renderFilters() {
+  const box = document.getElementById("filters");
+  box.replaceChildren();
+  for (const f of FILTERS) {
+    const b = el("button", f, f === currentFilter ? "active" : "");
+    b.onclick = () => { currentFilter = f; renderFilters(); loadNotes(); };
+    box.append(b, " ");
+  }
+}
+
+document.getElementById("add-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const input = document.getElementById("note-text");
+  if (!input.value.trim()) { setMsg("add-msg", "Please type a note before saving.", "error"); return; }
+  const res = await fetch("/api/notes", {method: "POST", headers: {"Content-Type": "application/json"},
+                                         body: JSON.stringify({text: input.value})});
+  if (!res.ok) { setMsg("add-msg", await errorText(res), "error"); return; }
+  const note = await res.json();
+  setMsg("add-msg", `Saved ${note.id} as ${note.category}` +
+         (note.uncertain ? " (Uncertain: the model is not confident)" : "") + ".", note.uncertain ? "" : "ok");
+  input.value = "";
+  loadNotes();
+};
+
+document.getElementById("load-starter").onclick = async () => {
+  const res = await fetch("/api/notes/load-starter", {method: "POST"});
+  const body = await res.json();
+  setMsg("add-msg", `Added ${body.added} sample note(s); ${body.total} notes in total.`, "ok");
+  loadNotes();
+};
+
+document.getElementById("search-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = document.getElementById("search-text").value;
+  const table = document.getElementById("search-results");
+  if (!q.trim()) { setMsg("search-msg", "Please type something to search for.", "error"); table.hidden = true; return; }
+  const res = await fetch("/api/search?q=" + encodeURIComponent(q));
+  if (!res.ok) { setMsg("search-msg", await errorText(res), "error"); table.hidden = true; return; }
+  const body = await res.json();
+  const tbody = table.querySelector("tbody");
+  tbody.replaceChildren();
+  for (const n of body.results) {
+    const tr = el("tr");
+    tr.append(el("td", n.id), el("td", n.text), categoryCell(n), el("td", n.score.toFixed(2)));
+    tbody.append(tr);
+  }
+  table.hidden = body.results.length === 0;
+  setMsg("search-msg", body.message || body.results.length + " result(s), best match first.", body.message ? "error" : "");
+};
+
+renderFilters();
+loadNotes();
+</script>
+</body>
+</html>

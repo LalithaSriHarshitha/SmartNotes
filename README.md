@@ -46,13 +46,15 @@ python run.py
 - Several servers + load balancer + PostgreSQL (Version 4): `python cluster.py` (needs PostgreSQL installed; see VERSION4.md), then **http://localhost:8000**. Server status: http://localhost:8000/balancer/status
 - One server on PostgreSQL: `python postgres_local.py start`, then set `SMART_NOTES_DATABASE_URL=postgresql://smartnotes@127.0.0.1:5433/smartnotes` and `python run.py`
 
-On first visit, open the **Create account** tab and choose a username (3–30 letters, numbers or _) and a password with at least 8 characters, one capital letter, one small letter, one number and one special character. The checklist under the field turns green as each rule is met, and the eye button shows or hides what you typed. Next time, use the **Log in** tab. Once logged in, **Profile** shows your name, join date and note counts, and **Switch / new account** logs out so you can use, or create, another account.
+The home page (`/`) describes the app. Click **Sign up** (or go to `/register`) and choose a username (3–30 letters, numbers or _) and a password with at least 8 characters, one capital letter, one small letter, one number and one special character. The checklist under the field turns green as each rule is met, the eye button shows or hides what you typed, and **Create account** stays disabled until every rule is met and both passwords match. You are then logged in and taken to your notes (`/app`). Next time, use **Sign in** (`/login`). In the app, your name at the top opens your **profile** (name, join date, note counts) and **Log out** ends the session; `/register` always works, so you can create another account at any time.
+
+The web page is built with React from `frontend/` (see [Version 4 web design](VERSION4.md#5-new-web-design)). The built files are committed in `static/`, so **Node.js is not needed to run the app**, only to change the design.
 
 `run.py` starts uvicorn on a socket that accepts both IPv4 and IPv6. With plain `uvicorn app:app` on Windows, every request to `localhost` was delayed about 2 seconds (see AI_WORKFLOW.md). `uvicorn app:app --port 8000` still works if you use `http://127.0.0.1:8000`.
 
 ## 4. Load the 12 sample notes (N001–N012)
 
-Either click **"Load sample notes (N001–N012)"** in the web app (while logged in), or run (with or without the server running):
+Either click **"Add 12 example notes"** (or "Add the example notes" under the list) in the web app (while logged in), or run (with or without the server running):
 
 ```bash
 python load_starter.py --user <your username>
@@ -64,13 +66,13 @@ Each user gets their own copy. Loading twice adds nothing the second time. Notes
 
 | Feature | How |
 | --- | --- |
-| Add a note | Type it and press **Save**. The predicted category is shown; low-confidence notes get a yellow **Uncertain** badge. Empty notes show an error message. |
-| View notes | "Saved notes" table: ID, text, category, Uncertain badge, model confidence. |
+| Add a note | Type it and press **Save note** (or Enter). The predicted category is shown; low-confidence notes get a yellow **Uncertain** badge. Empty notes show an error message. |
+| View notes | "Your notes": text, category, Uncertain badge, model confidence, date. "Notes per category" shows the counts as bars. |
 | Filter | Buttons **All / Study / Money / Travel / Shopping / Uncertain**. Uncertain notes also appear under their best-guess category, still badged. |
-| Search | Keywords (`hotel`) or a phrase (`what do I need to buy?`). Results show ID, text, category and relevance score, best first. If nothing scores above the relevance cut-off, it says "No notes match this search well." |
+| Search | **Search by meaning**: keywords (`hotel`) or a phrase (`what do I need to buy?`). Results show text, category and similarity, best first; weaker matches are listed under **Possibly related**. If nothing is close, it says "No notes match this search well." |
 | Restart | Stop the server (Ctrl+C) and run `python run.py` again. Notes are in `storage/notes.db`; you stay logged in for 7 days. |
 | Log out | **Log out** button (ends the session on the server too). |
-| Fix a category (Version 4) | **Fix category...** next to a note. The note gets a green *corrected* badge, and `python retrain.py` can learn from it. |
+| Fix a category (Version 4) | **Fix category...** next to a note. The note gets a *Corrected* badge, and `python retrain.py` can learn from it. |
 
 ## 6. The `/classify` API
 
@@ -96,9 +98,9 @@ Other routes (used by the web page): `POST /api/register`, `POST /api/login`, `P
 With the model trained (step 2):
 
 ```bash
-pytest                                   # 68 tests: /classify, invalid input, save/reload, starter IDs, filter, search,
+pytest                                   # 73 tests: /classify, invalid input, save/reload, starter IDs, filter, search,
                                          #   accounts, user isolation, parallel writers, migration, search cache,
-                                         #   semantic search, corrections, rate limiting, load balancer, retraining
+                                         #   semantic search, corrections, rate limiting, load balancer, retraining, web pages
 # Version 4: also run every database test on PostgreSQL (python postgres_local.py start first):
 #   PowerShell: $env:SMART_NOTES_TEST_DATABASE_URL="postgresql://smartnotes@127.0.0.1:5433/smartnotes_test"; pytest
 python evaluate_uncertainty.py           # out-of-scope vs validation flag rates at several thresholds
@@ -166,7 +168,8 @@ smart_notes/
   auth.py               accounts, password hashing, login sessions (Version 2)
   store.py              per-user note storage in SQLite, ID scheme
   json_store.py         Version 1 JSON storage (kept for migration and comparison)
-static/index.html       the web page (plain HTML + JavaScript)
+frontend/               source of the web page (React + TypeScript + Tailwind, Version 4)
+static/                 the built web page (index.html + assets/), served by app.py
 tests/                  pytest suite
 data/                   provided data + search_queries.json + search_no_match_queries.json
                         + search_dev_queries.json + search_dev_no_match.json (Version 3)

@@ -161,3 +161,16 @@ def test_copy_sqlite_to_postgres_keeps_accounts_and_notes(tmp_path, monkeypatch)
         assert c.get("/api/search", params={"q": "travelling"}, headers=h).status_code == 200
         assert c.post("/api/notes", json={"text": "Buy milk"}, headers=h).json()["id"] == "U0002"
         assert c.post("/api/register", json={"username": "carol", "password": "Password1!"}).status_code == 201
+
+
+@pytest.mark.parametrize("path", ["/", "/login", "/register", "/app"])
+def test_page_addresses_serve_the_web_app(client, path):
+    """The React app (static/, built from frontend/) is served at each page address."""
+    r = client.get(path)
+    assert r.status_code == 200
+    assert '<div id="root">' in r.text
+
+
+def test_unknown_addresses_are_still_404(client):
+    assert client.get("/no-such-page").status_code == 404
+    assert client.get("/api/no-such-route").status_code == 404

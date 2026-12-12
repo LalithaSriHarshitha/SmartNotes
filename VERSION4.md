@@ -130,9 +130,38 @@ Which validation notes changed:
 
 **Privacy:** `retrain.py` trains one shared model on all users' corrected notes. A real product would need users' consent for that, or per-user models.
 
+## 5. New web design
+
+The plain HTML page was replaced by a React app with four pages:
+
+| Address | Page |
+|---|---|
+| `/` | Home page: what the app does, with the real numbers (0.88 accuracy, 0.876 macro-F1, search under 50 ms for 1,000 notes) and a real search example |
+| `/register` | Create account: optional name, username and password with live rule checklists, eye button, confirm password |
+| `/login` | Sign in; shows the "Too many failed logins" message after 5 wrong passwords |
+| `/app` | The notes app: add, filter, search by meaning (with Possibly related), Fix category, delete, example notes, profile, light/dark mode, and which server answered |
+
+The home page and the sign-in card are based on two components the user supplied (`hero4` and `sign-in-6`), changed in these ways:
+- Our name and logo, and links to our pages.
+- No "Continue with Google" button and no "Forgot?" link, because the app has neither.
+- Made-up figures ("+2,400 events", "Join 40,000+ teams") and stock photos were replaced with true facts and the four category colours.
+
+**Tools:** Vite, React 19, TypeScript, Tailwind CSS 4, shadcn/ui components, motion (animations), lucide-react (icons).
+
+`npm run build` writes the finished page into `static/`, and those files are committed, so running the app needs only Python. To change the design (needs Node.js 20+):
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173, live reload; API calls go to python run.py on port 8000
+npm run build    # update static/
+```
+
+`app.py` serves `static/index.html` at `/`, `/login`, `/register` and `/app`, and the scripts and styles at `/assets/...`. Other unknown addresses still return 404.
+
 ## Tests
 
-68 tests (`pytest`), up from 52. With `SMART_NOTES_TEST_DATABASE_URL` set, every test that uses the database also runs on PostgreSQL: **125 passed**, plus 1 skipped (the check that an old SQLite file gets new columns, which is SQLite-only). The tests use the separate `smartnotes_test` database, and its tables are dropped before every test, so the app's data is never touched.
+73 tests (`pytest`), up from 52. With `SMART_NOTES_TEST_DATABASE_URL` set, every test that uses the database also runs on PostgreSQL: **135 passed**, plus 1 skipped (the check that an old SQLite file gets new columns, which is SQLite-only). The tests use the separate `smartnotes_test` database, and its tables are dropped before every test, so the app's data is never touched.
 
 New in Version 4:
 - **Corrections:** change the category, keep the original guess, filters follow the correction; invalid category 422, missing note or another user's note 404, no login 401.
@@ -140,6 +169,7 @@ New in Version 4:
 - **Server identity:** `X-Served-By` and `/health` show the server and the database type.
 - **Retraining gate:** harmful corrections (40 deliberately wrong labels) are not deployed and the model file is untouched; validation copies are dropped; a candidate that is not worse is deployed, with a backup.
 - **Load balancer** (with pretend servers): takes turns; forwards the request unchanged plus the client address; skips a server that is down; 503 when none is up; a request that fails midway is not sent twice.
+- **Web pages:** `/`, `/login`, `/register` and `/app` serve the app; unknown addresses are 404.
 - **SQLite to PostgreSQL copy:** accounts, the login token, notes, corrections and search all work after copying; new IDs continue after the copied ones; it refuses to copy twice.
 
 ## Limitations
@@ -157,7 +187,8 @@ New in Version 4:
 | `smart_notes/db.py` | SQLite and PostgreSQL classes with the same methods; `open_database()` chooses one |
 | `smart_notes/auth.py` | rate limiting (`MAX_FAILED_LOGINS = 5`, `LOGIN_WINDOW_MINUTES = 15`); SQL that works on both databases |
 | `smart_notes/store.py` | `correct()`, `corrections()`; IDs from one `UPDATE ... RETURNING` |
-| `app.py` | `PATCH /api/notes/{id}`, 429 replies, `X-Served-By`, database type in `/health` |
+| `app.py` | `PATCH /api/notes/{id}`, 429 replies, `X-Served-By`, database type in `/health`, the web page addresses |
+| `frontend/` | source of the web page (React); `npm run build` writes `static/` |
 | `static/index.html` | the **Fix category...** menu, the *corrected* badge, "Last answer from: ..." |
 | `postgres_local.py` | the project's own PostgreSQL: `start`, `stop`, `status`, `url` |
 | `cluster.py` | PostgreSQL + N app servers + balancer, one command |

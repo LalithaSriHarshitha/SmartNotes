@@ -12,7 +12,9 @@ data (cluster.py runs them behind a load balancer); login rate limiting; users c
 correct a note's category, and retrain.py learns from the corrections.
 
 Routes
-  GET  /                         web page (static/index.html)
+  GET  /, /login, /register, /app   web pages: one React app (static/index.html,
+                                 built from frontend/ with `npm run build`)
+  GET  /assets/...               the app's JavaScript and CSS
   POST /classify                 {"text": ...} -> {"category", "uncertain", ...}   (no login)
   POST /api/register             {"username", "password", "display_name"?} -> 201
   POST /api/login                {"username", "password"} -> {"token", "username"}
@@ -42,6 +44,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, StrictStr, field_validator
 
 from smart_notes.auth import AuthError, TooManyAttempts, UsernameTaken, UserStore
@@ -133,9 +136,18 @@ def current_user(authorization: str | None = Header(None)) -> dict:
 
 
 # ---------------------------------------------------------------- pages & health
+STATIC = ROOT / "static"
+# check_dir=False: the API (and the tests) still work before the page is built.
+app.mount("/assets", StaticFiles(directory=STATIC / "assets", check_dir=False), name="assets")
+
+
 @app.get("/", include_in_schema=False)
+@app.get("/login", include_in_schema=False)
+@app.get("/register", include_in_schema=False)
+@app.get("/app", include_in_schema=False)
 def index():
-    return FileResponse(ROOT / "static" / "index.html")
+    """The React app decides which page to show from the address."""
+    return FileResponse(STATIC / "index.html")
 
 
 @app.get("/health")

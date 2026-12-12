@@ -10,7 +10,7 @@ All numbers below are printed by the commands shown, and are deterministic (fixe
 - Command that reproduces these numbers: `python train.py`
 - Baselines: (1) always predict the most frequent label; (2) keyword rules, with keywords taken only from the "Includes" column of `CATEGORY_GUIDE.md`
 - **Final model (`embeddings`):** each note is turned into the 384-number vector of the pre-trained sentence-embedding model `sentence-transformers/all-MiniLM-L6-v2` (the same model semantic search uses), and `LogisticRegression(C=1)` is trained on those vectors from `train.csv`. The embedding model is not trained here; the logistic regression is. Saved as `models/classifier.joblib` (the embedding model is not inside the file; it is loaded from the local Hugging Face cache).
-- **TF-IDF fallback (`word+char-stop`):** TF-IDF word 1–2-grams (English stop words removed) **+** TF-IDF character 2–5-grams → `LogisticRegression(C=10)`. Light preprocessing: lowercase, `₹` → "rupees", times/dates/numbers → placeholder tokens. Saved as `models/classifier_tfidf.joblib`; the app uses it automatically when the embedding model is unavailable (no PyTorch, e.g. the free Render deployment, or `SMART_NOTES_SEARCH=hybrid`). `/health` reports which one is running (`model_variant`). This was the final model until 12 Dec 2026. Code: `smart_notes/classifier.py`.
+- **TF-IDF fallback (`word+char-stop`):** TF-IDF word 1–2-grams (English stop words removed) **+** TF-IDF character 2–5-grams → `LogisticRegression(C=10)`. Light preprocessing: lowercase, `₹` → "rupees", times/dates/numbers → placeholder tokens. Saved as `models/classifier_tfidf.joblib`; the app uses it automatically when the embedding model is unavailable (for example offline before the model is downloaded, or `SMART_NOTES_SEARCH=hybrid`). `/health` reports which one is running (`model_variant`). This was the final model until 12 Dec 2026. Code: `smart_notes/classifier.py`.
 - Versions: Python 3.11.9, scikit-learn 1.9.1, numpy 2.4.6, pandas 3.0.6, sentence-transformers 6.3.0, torch 2.15.0; `random_state=42`
 
 ### An important property of the data
@@ -29,7 +29,7 @@ This makes ordinary cross-validation misleading: it puts near-copies of a senten
 | TF-IDF fallback: word (no stop words) + char TF-IDF + LogReg | 0.880 | 0.876 | 0.833 |
 | **Final model: sentence embeddings + LogReg** | **1.000** | **1.000** | **0.958** |
 
-The same numbers are reproduced through the running API with `python evaluate_api.py`: 1.000 / 1.000 with the final model, and 0.880 / 0.876 when the server runs the TF-IDF fallback (as on Render).
+The same numbers are reproduced through the running API with `python evaluate_api.py`: 1.000 / 1.000 with the final model, and 0.880 / 0.876 when the server runs the TF-IDF fallback. With the ONNX version of the embedding model (no PyTorch, as on Render) it is also 1.000 / 1.000, with the same 11/12 and 1/50 Uncertain flags.
 
 **How to read the 1.000:** it is 50 out of 50 short synthetic notes, written in the same style as the training notes. It shows the model handles new wording far better than TF-IDF, not that it is never wrong: it makes 1 mistake on the 24 hard notes and misses 1 of the 12 out-of-scope notes (below). The extra knowledge comes from the pre-trained embedding model, which has seen a lot of English and knows that "railway station" and "journey" are about travel; the logistic regression only learns where the four categories lie among those vectors. (The first model's 0.875 on the hard notes, above the fallback's 0.833, is 1 note out of 24 and not a real difference.)
 
@@ -47,7 +47,7 @@ The final model has no wrong predictions on validation, so its mistakes come fro
 
 ## Error analysis: TF-IDF fallback (all 3 distinct mistakes)
 
-The TF-IDF model (the final model before 12 Dec, and the one the free Render deployment runs) makes 6 wrong predictions on validation, which come from 3 distinct templates. The vector model gets all six right.
+The TF-IDF model (the final model before 12 Dec) makes 6 wrong predictions on validation, which come from 3 distinct templates. The vector model gets all six right.
 
 | Note | Expected | Predicted (confidence) | Reason (with evidence) |
 | --- | --- | --- | --- |
@@ -89,7 +89,7 @@ Mistakes of the **first model**, which the fix removed: 15 of its 18 errors were
 | **embeddings** (chosen) | **1.000 ± 0.000** |
 
 **Result:** validation accuracy **0.88 → 1.00** (macro-F1 0.876 → 1.000), hard notes 0.83 → 0.96, out-of-scope notes flagged 9/12 → 11/12, correct validation notes wrongly flagged Uncertain 7 → 1. It also fixes the "time → Study" bias: the vector model has no time placeholder token.
-**Cost:** the classifier now needs PyTorch and the 90 MB embedding model (about 10 s at start-up, already loaded for semantic search), which do not fit in the free Render plan's 512 MB. That is why the TF-IDF model is kept as the fallback.
+**Cost:** the classifier now needs PyTorch and the 90 MB embedding model (about 10 s at start-up, already loaded for semantic search), which do not fit in the free Render plan's 512 MB. Render therefore runs the model's ONNX version with `onnxruntime` (no PyTorch): same vectors (cosine 0.9999999), same 1.000 accuracy, about 305 MB in total. The TF-IDF model is kept as the fallback for when the embedding model cannot be loaded.
 **Side effect on retraining (`retrain.py`):** it deploys corrections only if the model is not worse on validation. With validation at 1.000, harm shows only when it causes mistakes there. 40 deliberately wrong corrections sent once changed nothing (the model learned 3% of them and stayed at 1.000); sent three times each, it learned 74% and dropped to 0.749, which the gate rejects (`tests/test_version4.py`).
 
 ## Search evaluation
@@ -103,7 +103,7 @@ Mistakes of the **first model**, which the fix removed: 15 of its 18 errors were
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Keyword baseline (content-word overlap) | 0.60 | 0.60 | 0.60 | 0.00 | 0/5 |
 | TF-IDF (words + char 3–5-grams), cosine | 0.67 | 0.67 | 0.67 | 0.17 | 1/5 |
-| **Hybrid: TF-IDF + category bonus from the trained classifier** (TF-IDF classifier; used on Render) | **1.00** | **0.87** | **0.93** | **1.00** | 2/5 |
+| **Hybrid: TF-IDF + category bonus from the trained classifier** (TF-IDF classifier) | **1.00** | **0.87** | **0.93** | **1.00** | 2/5 |
 | *Control: category bonus only* | *0.87* | *0.40* | *0.60* | *0.83* | *1/5* |
 
 These are the Version 1 numbers, measured with the TF-IDF classifier giving the category bonus; they are unchanged today when the TF-IDF fallback runs (`SMART_NOTES_SEARCH=hybrid python evaluate_search.py`). Since Version 3 the app searches with **semantic search** (sentence embeddings, see VERSION3.md); hybrid is its fallback. With the vector classifier giving the category bonus, hybrid scores 0.93 / 0.80 / 0.87, no-overlap 0.83, 1/5 no-match queries returning results: "homework deadlines" is no longer found, and "birthday party" no longer wrongly returns notes.
@@ -153,7 +153,6 @@ TF-IDF fallback (how 0.50 was chosen):
 
 - A harder, larger validation set written by someone else: at 1.000, validation can no longer tell better models apart, and the retraining gate can only see harm that causes mistakes on it.
 - Adding "Other" examples as a 5th class (with a held-out split) would likely detect out-of-scope notes such as "Charge the power bank tonight" better than a probability threshold.
-- A smaller model for the free deployment, e.g. the same embedding model exported to ONNX (no PyTorch), so Render could run the vector classifier instead of the TF-IDF fallback.
 - ~~Fix the time bias~~ and ~~sentence embeddings for search~~: done (vector classifier; semantic search in Version 3).
 - A larger search test set written by someone other than me, and a held-out set for choosing the cut-offs.
 
@@ -163,4 +162,4 @@ TF-IDF fallback (how 0.50 was chosen):
 - The hard notes were written by me after the model was chosen, but I knew how the old model failed, so they are not a neutral sample either.
 - Much of the vector model's ability comes from the pre-trained embedding model, which the project downloads rather than trains. The part trained on `train.csv` is the logistic regression on top.
 - The uncertainty threshold and the search cut-off were both chosen on the data they are reported on, so those numbers are optimistic.
-- The TF-IDF fallback (used without PyTorch, e.g. on Render) knows only words seen in 156 short notes, and is the 0.88 model described above.
+- The TF-IDF fallback (used only when the embedding model cannot be loaded) knows only words seen in 156 short notes, and is the 0.88 model described above.

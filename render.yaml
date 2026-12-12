@@ -6,7 +6,7 @@ services:
     runtime: python
     plan: free
     branch: main
-    buildCommand: pip install -r requirements-render.txt
+    buildCommand: pip install -r requirements-render.txt && python -m smart_notes.embeddings --download
     startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
@@ -17,9 +17,13 @@ services:
         fromDatabase:
           name: smart-notes-db
           property: connectionString
-      # Semantic search needs PyTorch, which does not fit in 512 MB: use hybrid search.
-      - key: SMART_NOTES_SEARCH
-        value: hybrid
+      # PyTorch does not fit in 512 MB: run the embedding model with ONNX instead.
+      # The model files are downloaded in the build step into this folder, which
+      # is kept with the build, so starting the server needs no download.
+      - key: SMART_NOTES_EMBEDDER
+        value: onnx
+      - key: HF_HOME
+        value: /opt/render/project/src/.hf-cache
       # Render's proxy sends the visitor's address in X-Forwarded-For; use it for
       # login rate limiting, otherwise every visitor shares the proxy's address.
       - key: SMART_NOTES_TRUST_PROXY

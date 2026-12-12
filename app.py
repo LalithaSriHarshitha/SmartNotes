@@ -155,7 +155,7 @@ def health():
     m = state["model"]
     return {"status": "ok", "version": 4, "model_variant": m.variant, "uncertainty_threshold": m.threshold,
             "search": "semantic" if state["embedder"] else "hybrid", "database": state["db"].dialect,
-            "instance": INSTANCE}
+            "embedder": getattr(state["embedder"], "backend", None), "instance": INSTANCE}
 
 
 # ---------------------------------------------------------------- required API (no login)

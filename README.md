@@ -54,11 +54,11 @@ The web page is built with React from `frontend/` (see [Version 4 web design](VE
 
 ### Deploy on Render
 
-`render.yaml` sets up a free Render web service and a free Render PostgreSQL database for accounts and notes. In the Render dashboard choose **New > Blueprint**, connect this GitHub repository and click **Apply**. Render installs `requirements-render.txt` and starts `uvicorn app:app` on its port. Each push to `main` redeploys.
+`render.yaml` sets up a free Render web service and a free Render PostgreSQL database for accounts and notes. In the Render dashboard choose **New > Blueprint**, connect this GitHub repository and click **Apply**. Render installs `requirements-render.txt`, downloads the embedding model in its build step (`python -m smart_notes.embeddings --download`) and starts `uvicorn app:app` on its port. Each push to `main` redeploys.
+
+**The same model as locally, without PyTorch.** PyTorch does not fit in the free plan's 512 MB of memory, so Render runs the embedding model's official ONNX version with `onnxruntime` instead (`SMART_NOTES_EMBEDDER=onnx`). It gives the same vectors (cosine 0.9999999 on all 250 data notes; `tests/test_semantic_search.py` checks this), so the classifier (1.000 validation accuracy through the API) and semantic search (hit@3 0.87) give the same results as locally. Measured without PyTorch installed: about 290 MB after start, 305 MB at most while classifying and searching (165 MB with only the TF-IDF model). `/health` shows `"model_variant": "embeddings", "embedder": "onnx"`.
 
 Differences from running it locally:
-- **Search is hybrid (keyword) search, not semantic search.** PyTorch and the embedding model need more than the free plan's 512 MB of memory, so they are left out (`SMART_NOTES_SEARCH=hybrid`). A search finds notes that share words with it; "exam" does not find "Python test".
-- **Notes are classified by the TF-IDF fallback model** (0.88 accuracy on validation instead of 1.00), for the same reason. `/health` shows `"model_variant": "word+char-stop"`, and the home page shows that model's numbers.
 - **The free service sleeps after 15 minutes without visits**, so the first visit after that takes about a minute.
 - **Render's free databases expire 30 days after they are created** unless upgraded to a paid plan.
 
@@ -163,7 +163,7 @@ note text ──► all-MiniLM-L6-v2 sentence embedding (384 numbers, pre-traine
                                                          ├─► category = highest probability
                                                          └─► uncertain = highest probability < 0.50
 
-fallback without PyTorch:
+fallback when the embedding model is unavailable:
 note text ──► normalize (lowercase, ₹→"rupees", times/dates/numbers → tokens)
           ──► TF-IDF word 1-2-grams (stop words removed) + TF-IDF char 2-5-grams
           ──► LogisticRegression ──► same outputs
@@ -171,7 +171,7 @@ note text ──► normalize (lowercase, ₹→"rupees", times/dates/numbers �
 
 - **Why this model:** with only 156 training notes, the classifier cannot learn much English by itself. The embedding model brings that knowledge: it puts sentences with similar meaning close together, so "Our return journey from Jaipur" lands near the travel notes even though "journey" never appears in training. A logistic regression on top is quick to train (under a second), needs no GPU, and gives probabilities for the Uncertain flag. It is the same embedding model semantic search already uses, so it adds no download.
 - **How it was chosen:** the training data is built from 48 sentence templates, and validation uses none of them. Ordinary cross-validation said 0.96, but validation gave 0.67 for the first model. I switched to **template-grouped cross-validation** on the training data. It first showed that removing stop words and adding character n-grams helps TF-IDF (0.565 → 0.785; validation 0.666 → 0.876), then that sentence vectors do much better (1.000; validation 1.000). Details in [RESULTS.md](RESULTS.md).
-- **Why keep TF-IDF:** PyTorch does not fit in the free Render plan. The app loads `models/classifier_tfidf.joblib` automatically when the embedding model is unavailable, and every TF-IDF prediction can be broken down into per-word contributions (`train.py` prints them for each mistake).
+- **Why keep TF-IDF:** the app loads `models/classifier_tfidf.joblib` automatically when the embedding model cannot be loaded (for example offline before it is downloaded, or with `SMART_NOTES_SEARCH=hybrid`), and every TF-IDF prediction can be broken down into per-word contributions (`train.py` prints them for each mistake).
 - **Search (hybrid):** TF-IDF similarity between the query and each note, plus a bonus when the trained classifier is confident about the query's category. So `money transfer` finds "Move ₹2,000 into the savings account" although they share no words. Hit rate @3: keyword 0.60, TF-IDF 0.67, hybrid 1.00 (with an important caveat in RESULTS.md).
 - **Storage (Version 2):** SQLite file `storage/notes.db` with tables `users`, `sessions`, `notes`. Every note query includes `WHERE user_id = ?`. New IDs are handed out inside a write-locked transaction (`BEGIN IMMEDIATE`), so parallel processes never get the same ID.
 - **Accounts (Version 2):** passwords stored only as salted PBKDF2-SHA256 hashes; login returns a random token, of which the database stores only a SHA-256 hash; sessions last 7 days.

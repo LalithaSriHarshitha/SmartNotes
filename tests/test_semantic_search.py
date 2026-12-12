@@ -88,3 +88,16 @@ def test_falls_back_to_hybrid_search_when_switched_off(db_path, monkeypatch):
         body = c.get("/api/search", params={"q": "hotel"}, headers=auth).json()
         assert body["approach"] == "hybrid" and body["results"][0]["id"] == "N007"
         assert body["related"] == []
+
+
+def test_onnx_gives_the_same_vectors_as_pytorch():
+    """Render runs the model with ONNX (no PyTorch); the classifier was trained on
+    PyTorch vectors, so the two must agree."""
+    pytest.importorskip("sentence_transformers")
+    pytest.importorskip("onnxruntime")
+    from smart_notes.embeddings import Embedder, OnnxEmbedder
+    texts = ["Pay my electricity bill tomorrow.", "travelling", "Buy ₹500 of rice",
+             "I must reach the railway station by 10 AM.", "word " * 400]  # longer than 256 tokens
+    a, b = Embedder().encode(texts), OnnxEmbedder().encode(texts)
+    assert a.shape == b.shape == (len(texts), DIM)
+    assert np.allclose(a, b, atol=1e-4)

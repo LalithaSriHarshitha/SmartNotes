@@ -122,6 +122,8 @@ Two of them show the known weaknesses from RESULTS.md: "by 11 AM" pulled the not
 | Gets the 4 corrected notes right | 0 / 4 | 4 / 4 |
 | Decision | | **not deployed**: worse on validation |
 
+*Measured with the TF-IDF model, the classifier until 12 Dec 2026.* The sentence-embedding classifier that replaced it already gets all 4 notes right (2 of them flagged Uncertain), scores 1.000 on validation both before and after retraining, and so would deploy the candidate. See RESULTS.md, "Fix 2", for what that means for the gate.
+
 Which validation notes changed:
 - **Fixed (2):** "Our return journey from Jaipur is on Wednesday/Friday" went from Shopping to Travel. That is one of the three Version 1 mistakes analysed in RESULTS.md.
 - **Broken (3):** "Check the credit card balance on Sunday / the 25th / Wednesday" went from Money to Travel. The correction "**Check** out of the guest house" (Travel) taught the model that "check" means Travel.
@@ -136,7 +138,7 @@ The plain HTML page was replaced by a React app with four pages:
 
 | Address | Page |
 |---|---|
-| `/` | Home page: what the app does, with the real numbers (0.88 accuracy, 0.876 macro-F1, search under 50 ms for 1,000 notes) and a real search example |
+| `/` | Home page: what the app does, with the real numbers (accuracy and macro-F1 of the classifier the server is running, read from `/health`; search under 50 ms for 1,000 notes) and a real search example |
 | `/register` | Create account: optional name, username and password with live rule checklists, eye button, confirm password |
 | `/login` | Sign in; shows the "Too many failed logins" message after 5 wrong passwords |
 | `/app` | The notes app: add, filter, search by meaning (with Possibly related), Fix category, delete, example notes, profile, light/dark mode, and which server answered |

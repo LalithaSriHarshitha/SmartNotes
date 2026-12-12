@@ -77,7 +77,12 @@ def evaluate(model: NoteClassifier, validation: pd.DataFrame) -> dict:
 
 
 def retrain(rows: list[dict], save: bool = True, model_path: Path = MODEL_PATH) -> dict:
-    current = NoteClassifier.load(model_path)
+    current = NoteClassifier.load(model_path, allow_fallback=False)  # never retrain the fallback in its place
+    if current.variant == "embeddings":
+        from smart_notes.embeddings import try_load
+        if try_load() is None:
+            raise SystemExit("Retraining the embedding classifier needs the sentence-embedding model "
+                             "(sentence-transformers installed, SMART_NOTES_SEARCH not set to hybrid).")
     corrections, stats = clean_corrections(rows)
     report = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
               "corrections_received": len(rows), **stats, "variant": current.variant}

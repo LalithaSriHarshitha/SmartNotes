@@ -11,6 +11,7 @@ import { ArrowRight, Menu, Moon, NotebookPen, Sun, X } from "lucide-react";
 import { CategoryBadge } from "@/components/category-badge";
 import { Logo } from "@/components/logo";
 import type { Category } from "@/lib/api";
+import { useModelStats } from "@/lib/model-stats";
 import { useTheme } from "@/lib/theme";
 
 const navLinks = [
@@ -38,6 +39,7 @@ export default function Hero4() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const { dark, toggle } = useTheme();
+  const stats = useModelStats();
   const heroRef = useRef<HTMLDivElement>(null);
   const heroInView = useInView(heroRef, { once: true, margin: "-80px 0px" });
 
@@ -284,8 +286,8 @@ export default function Hero4() {
                   ))}
                 </div>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  <span className="font-medium text-zinc-900 dark:text-white">88%</span> of notes it had never seen were
-                  sorted correctly
+                  <span className="font-medium text-zinc-900 dark:text-white">{stats?.percent ?? "—"}</span> of notes it
+                  had never seen were sorted correctly
                 </p>
               </motion.div>
             </div>
@@ -319,8 +321,8 @@ export default function Hero4() {
                 <div className="space-y-5 p-5">
                   <div className="grid grid-cols-3 gap-3">
                     {[
-                      { label: "Accuracy", value: "0.88", delta: "on new notes" },
-                      { label: "Macro-F1", value: "0.876", delta: "all 4 classes" },
+                      { label: "Accuracy", value: stats?.accuracy ?? "—", delta: "on new notes" },
+                      { label: "Macro-F1", value: stats?.macroF1 ?? "—", delta: "all 4 classes" },
                       { label: "Search", value: "<50 ms", delta: "1,000 notes" },
                     ].map((s, i) => (
                       <motion.div

@@ -10,7 +10,7 @@ const features = [
   {
     icon: Tags,
     title: "Sorted as you type",
-    body: "Every note goes to Study, Money, Travel or Shopping. A small model trained for this sorted 88% of notes it had never seen correctly.",
+    body: "Every note goes to Study, Money, Travel or Shopping. A model trained for this files it straight away and says how sure it is.",
   },
   {
     icon: Brain,

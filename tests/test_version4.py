@@ -13,12 +13,16 @@ from smart_notes.data import load_train, load_validation
 
 # ---------------------------------------------------------------- corrections
 def test_user_can_correct_a_category(client, auth):
-    note = client.post("/api/notes", json={"text": "Check out of the guest house by 11 AM"}, headers=auth).json()
-    assert note["category"] != "Travel" and note["corrected"] is False   # the model's mistake
-    fixed = client.patch(f"/api/notes/{note['id']}", json={"category": "Travel"}, headers=auth).json()
-    assert fixed["category"] == "Travel" and fixed["corrected"] is True and fixed["uncertain"] is False
-    travel = client.get("/api/notes", params={"category": "Travel"}, headers=auth).json()
-    assert note["id"] in [n["id"] for n in travel]                      # filters use the correction
+    # A hard note the model gets wrong (Shopping, predicted Study); the test does not
+    # depend on that: it corrects to whichever category the model did not choose.
+    note = client.post("/api/notes", json={"text": "Compare prices for a second-hand textbook online."},
+                       headers=auth).json()
+    assert note["corrected"] is False
+    target = "Shopping" if note["category"] != "Shopping" else "Study"
+    fixed = client.patch(f"/api/notes/{note['id']}", json={"category": target}, headers=auth).json()
+    assert fixed["category"] == target and fixed["corrected"] is True and fixed["uncertain"] is False
+    filtered = client.get("/api/notes", params={"category": target}, headers=auth).json()
+    assert note["id"] in [n["id"] for n in filtered]                    # filters use the correction
 
 
 def test_correction_keeps_the_models_original_guess(client, auth, db):
@@ -88,6 +92,9 @@ def test_every_response_says_which_server_answered(client, backend):
 # ---------------------------------------------------------------- retraining gate
 @pytest.fixture
 def model_copy(tmp_path):
+    from smart_notes.embeddings import try_load
+    if try_load() is None:
+        pytest.skip("retraining the embedding classifier needs the embedding model")
     path = tmp_path / "classifier.joblib"
     shutil.copy2(MODEL_PATH, path)
     return path
@@ -96,10 +103,13 @@ def model_copy(tmp_path):
 def test_harmful_corrections_are_not_deployed(model_copy):
     from retrain import retrain
     before = model_copy.read_bytes()
-    # 40 training notes deliberately given a wrong category (bad or malicious feedback)
+    # 40 training notes deliberately given a wrong category (bad or malicious feedback),
+    # each sent 3 times. (Sent once, the embedding model learns only ~3% of them and
+    # stays at 1.000 on validation, so there is nothing for the gate to catch.)
     wrong = {"Study": "Shopping", "Money": "Travel", "Travel": "Study", "Shopping": "Money"}
-    rows = [{"text": t + " please", "category": wrong[c]}
-            for t, c in load_train().sample(40, random_state=0).itertuples(index=False)]
+    rows = [{"text": t + suffix, "category": wrong[c]}
+            for t, c in load_train().sample(40, random_state=0).itertuples(index=False)
+            for suffix in (" please", " asap", " soon")]
     report = retrain(rows, model_path=model_copy)
     assert report["candidate"]["macro_f1"] < report["current"]["macro_f1"]
     assert report["deployed"] is False

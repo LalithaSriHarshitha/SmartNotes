@@ -20,6 +20,12 @@ def load_validation() -> pd.DataFrame:
     return pd.read_csv(DATA / "validation.csv")
 
 
+def load_hard_notes() -> pd.DataFrame:
+    """24 extra notes written to be tricky (words that point to the wrong category).
+    Never used for training or for choosing a model: only to find mistakes."""
+    return pd.read_csv(DATA / "hard_notes.csv")
+
+
 def load_out_of_scope() -> list[str]:
     return pd.read_csv(DATA / "out_of_scope_examples.csv")["text"].tolist()
 

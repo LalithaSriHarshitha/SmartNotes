@@ -1,6 +1,7 @@
 {
   "train_rows": 156,
   "validation_rows": 50,
+  "hard_notes_rows": 24,
   "seed": 42,
   "baseline_majority": {
     "accuracy": 0.3,
@@ -16,47 +17,103 @@
     "word-stop": 0.7374,
     "char": 0.6877,
     "word+char": 0.6853,
-    "word+char-stop": 0.7854
+    "word+char-stop": 0.7854,
+    "embeddings": 1.0
   },
-  "chosen_variant": "word+char-stop",
+  "chosen_variant": "embeddings",
+  "fallback_variant": "word+char-stop",
   "first_model": {
+    "variant": "word",
     "accuracy": 0.64,
-    "macro_f1": 0.6659
+    "macro_f1": 0.6659,
+    "hard_notes": {
+      "accuracy": 0.875,
+      "macro_f1": 0.8779
+    },
+    "validation_flagged_uncertain": 20,
+    "out_of_scope_flagged_uncertain": 6
+  },
+  "fallback_model": {
+    "variant": "word+char-stop",
+    "accuracy": 0.88,
+    "macro_f1": 0.8765,
+    "hard_notes": {
+      "accuracy": 0.8333,
+      "macro_f1": 0.8314
+    },
+    "validation_flagged_uncertain": 10,
+    "out_of_scope_flagged_uncertain": 9
   },
   "final_model": {
-    "accuracy": 0.88,
-    "macro_f1": 0.8765
+    "variant": "embeddings",
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "hard_notes": {
+      "accuracy": 0.9583,
+      "macro_f1": 0.958
+    },
+    "validation_flagged_uncertain": 1,
+    "out_of_scope_flagged_uncertain": 11
   },
-  "validation_mistakes": [
+  "validation_mistakes": [],
+  "hard_notes_mistakes": [
+    {
+      "text": "Compare prices for a second-hand textbook online.",
+      "true": "Shopping",
+      "pred": "Study",
+      "confidence": 0.56,
+      "uncertain": false
+    }
+  ],
+  "out_of_scope_not_flagged": [
+    {
+      "text": "Charge the power bank tonight.",
+      "pred": "Money",
+      "confidence": 0.6
+    }
+  ],
+  "fallback_validation_mistakes": [
     {
       "text": "I must reach the railway station by 10 AM.",
       "true": "Travel",
-      "pred": "Study"
+      "pred": "Study",
+      "confidence": 0.57,
+      "uncertain": false
     },
     {
       "text": "Our return journey from Jaipur is on Wednesday.",
       "true": "Travel",
-      "pred": "Shopping"
+      "pred": "Shopping",
+      "confidence": 0.36,
+      "uncertain": true
     },
     {
       "text": "I must reach the railway station by 2 PM.",
       "true": "Travel",
-      "pred": "Study"
+      "pred": "Study",
+      "confidence": 0.57,
+      "uncertain": false
     },
     {
       "text": "Put snacks and cleaning items in the cart.",
       "true": "Shopping",
-      "pred": "Travel"
+      "pred": "Travel",
+      "confidence": 0.32,
+      "uncertain": true
     },
     {
       "text": "I must reach the railway station by 8 AM.",
       "true": "Travel",
-      "pred": "Study"
+      "pred": "Study",
+      "confidence": 0.57,
+      "uncertain": false
     },
     {
       "text": "Our return journey from Jaipur is on Friday.",
       "true": "Travel",
-      "pred": "Shopping"
+      "pred": "Shopping",
+      "confidence": 0.35,
+      "uncertain": true
     }
   ]
 }

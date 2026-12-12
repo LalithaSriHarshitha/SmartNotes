@@ -1,32 +1,38 @@
 # Graph Report - smart-notes-assistant  (2026-12-12)
 
 ## Corpus Check
-- 120 files · ~76,100 words
+- 123 files · ~79,577 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 8 file(s) not represented in the graph (top: .csv 4, (none) 3, .joblib 1)
+- Unclassified: 10 file(s) not represented in the graph (top: .csv 5, (none) 3, .joblib 2)
 
 ## Summary
-- 868 nodes · 1924 edges · 42 communities (31 shown, 11 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 85 edges (avg confidence: 0.89)
+- 930 nodes · 2040 edges · 47 communities (39 shown, 8 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 86 edges (avg confidence: 0.89)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `fb87a580`
+- Built from commit: `1a604a46`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- .connect
+- NoteStore
 - asyncio
 - benchmark_v2.py
-- NoteClassifier
-- Database
+- test_version4.py
+- retrain.py
+- train.py
 - app.py
-- password_problems
-- NoteClassifier
+- services
+- classifier.py
+- experiment_embeddings.py
+- test_concurrency_and_migration.py
+- Embedder
 - balancer.py
 - benchmark_v4.py
-- re
+- numpy
+- .load
+- TestSprite AI Testing Report (MCP)
 - package.json
 - notes-app.tsx
 - auth.py
@@ -41,6 +47,7 @@
 - Version 4: many servers, one database, and learning from users
 - RESULTS
 - Version 3: semantic search
+- test_notes.py
 - Requirement: Search (keyword, meaning, no match, clearing)
 - 2️⃣ Requirement Validation Summary
 - AI_WORKFLOW
@@ -55,16 +62,16 @@
 - .claude/CLAUDE.md
 
 ## God Nodes (most connected - your core abstractions)
-1. `NoteClassifier` - 43 edges
+1. `NoteClassifier` - 44 edges
 2. `NoteStore` - 31 edges
 3. `cn()` - 27 edges
 4. `Database` - 25 edges
 5. `UserStore` - 23 edges
 6. `NotesApp()` - 19 edges
-7. `compilerOptions` - 18 edges
-8. `retrain()` - 16 edges
-9. `open_database()` - 16 edges
-10. `search()` - 16 edges
+7. `try_load()` - 18 edges
+8. `compilerOptions` - 18 edges
+9. `retrain()` - 17 edges
+10. `main()` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `2. One delegated task` --references--> `NoteClassifier`  [INFERRED]
@@ -73,59 +80,87 @@
   RESULTS.md → smart_notes/data.py
 - `Files` --references--> `semantic_scores()`  [INFERRED]
   VERSION3.md → smart_notes/search.py
-- `2. User accounts` --references--> `password_problems()`  [INFERRED]
-  VERSION2.md → smart_notes/auth.py
+- `Error analysis: TF-IDF fallback (all 3 distinct mistakes)` --references--> `explain()`  [INFERRED]
+  RESULTS.md → train.py
 - `Files` --references--> `open_database()`  [INFERRED]
   VERSION4.md → smart_notes/db.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (42 total, 11 thin omitted)
+## Communities (47 total, 8 thin omitted)
+
+### Community 0 - "NoteStore"
+Cohesion: 0.16
+Nodes (7): writers(), from_blob(), NoteStore, _row_to_note(), test_migrate_v1_json_keeps_ids_and_advances_counter(), test_saved_note_survives_reload(), test_correction_keeps_the_models_original_guess()
 
 ### Community 1 - "asyncio"
 Cohesion: 0.07
-Nodes (49): run_test(), run_test(), run_test(), run_test(), run_test(), run_test(), run_test(), run_test() (+41 more)
+Nodes (45): run_test(), run_test(), run_test(), run_test(), run_test(), run_test(), run_test(), run_test() (+37 more)
 
 ### Community 2 - "benchmark_v2.py"
 Cohesion: 0.31
 Nodes (5): concurrency_test(), main(), run_writers(), search_speed(), make_note()
 
-### Community 3 - "NoteClassifier"
-Cohesion: 0.06
-Nodes (29): classify(), main(), main(), Error analysis (final model, all 3 distinct mistakes), clean_corrections(), evaluate(), _key(), main() (+21 more)
+### Community 3 - "test_version4.py"
+Cohesion: 0.12
+Nodes (13): clean_corrections(), evaluate(), retrain(), load_train(), _login(), model_copy(), test_a_candidate_that_is_not_worse_is_deployed_with_a_backup(), test_a_successful_login_resets_the_count() (+5 more)
+
+### Community 4 - "retrain.py"
+Cohesion: 0.18
+Nodes (9): classify(), main(), main(), _key(), main(), load_hard_notes(), load_out_of_scope(), load_starter_notes() (+1 more)
+
+### Community 5 - "train.py"
+Cohesion: 0.13
+Nodes (9): KeywordBaseline, MajorityBaseline, template_key(), try_load(), explain(), main(), mistakes(), nearest_training_notes() (+1 more)
 
 ### Community 6 - "app.py"
 Cohesion: 0.06
 Nodes (25): add_note(), classify(), client_address(), correct_note(), Correction, Credentials, current_user(), delete_note() (+17 more)
 
-### Community 10 - "NoteClassifier"
-Cohesion: 0.26
-Nodes (8): lifespan(), UserStore, NoteClassifier, NoteStore, test_migrate_v1_json_keeps_ids_and_advances_counter(), test_parallel_processes_lose_nothing(), test_parallel_threads_get_unique_ids_and_lose_nothing(), test_saved_note_survives_reload()
+### Community 7 - "services"
+Cohesion: 0.10
+Nodes (20): databases, databaseName, name, plan, user, fromDatabase, key, value (+12 more)
+
+### Community 8 - "classifier.py"
+Cohesion: 0.12
+Nodes (5): build_pipeline(), EmbeddingFeatures, normalize(), normalize_for_embedding(), Prediction
+
+### Community 9 - "experiment_embeddings.py"
+Cohesion: 0.14
+Nodes (5): emb_only(), Embed, lr(), Scaled, tfidf_plus_emb()
+
+### Community 10 - "test_concurrency_and_migration.py"
+Cohesion: 0.25
+Nodes (4): password_problems(), test_parallel_processes_lose_nothing(), test_parallel_threads_get_unique_ids_and_lose_nothing(), 2. User accounts
 
 ### Community 12 - "balancer.py"
 Cohesion: 0.07
 Nodes (12): Balancer, create_app(), main(), serve(), main(), healthy_servers(), make_client(), test_a_request_that_fails_midway_is_not_sent_twice() (+4 more)
 
 ### Community 13 - "benchmark_v4.py"
-Cohesion: 0.07
+Cohesion: 0.05
 Nodes (28): auth_headers(), cluster_measurements(), failover(), fresh_database(), main(), rate_limit(), start_servers(), wait_up() (+20 more)
 
-### Community 14 - "re"
-Cohesion: 0.07
-Nodes (19): main(), no_overlap(), run(), Prediction, load_starter_notes(), Embedder, from_blob(), _load_once() (+11 more)
+### Community 14 - "numpy"
+Cohesion: 0.18
+Nodes (12): main(), no_overlap(), run(), category_scores(), content_words(), hybrid_scores(), _index(), keyword_scores() (+4 more)
+
+### Community 16 - "TestSprite AI Testing Report (MCP)"
+Cohesion: 0.50
+Nodes (4): 1️⃣ Document Metadata, 3️⃣ Coverage & Matching Metrics, 4️⃣ Key Gaps / Risks, TestSprite AI Testing Report (MCP)
 
 ### Community 17 - "package.json"
 Cohesion: 0.06
-Nodes (41): dependencies, clsx@^2.1.1, @radix-ui/react-avatar@^1.3.4, @radix-ui/react-label@^2.1.20, @radix-ui/react-slot@^1.5.3, react@^19.3.1, react-dom@^19.3.1, tailwind-merge@^3.7.3 (+33 more)
+Nodes (46): dependencies, class-variance-authority@^0.7.1, clsx@^2.1.1, lucide-react@^1.91.0, motion@^15.0.2, @radix-ui/react-avatar@^1.3.4, @radix-ui/react-label@^2.1.20, @radix-ui/react-slot@^1.5.3 (+38 more)
 
 ### Community 18 - "notes-app.tsx"
 Cohesion: 0.06
-Nodes (66): class-variance-authority@^0.7.1, lucide-react@^1.91.0, motion@^15.0.2, react-router-dom@^7.18.7, CATEGORY_STYLE, CategoryBadge(), Logo(), Avatar (+58 more)
+Nodes (65): CATEGORY_STYLE, CategoryBadge(), Logo(), Avatar, AvatarFallback, AvatarImage, Button, ButtonProps (+57 more)
 
 ### Community 22 - "auth.py"
-Cohesion: 0.19
-Nodes (8): AuthError, hash_password(), _now(), _token_hash(), TooManyAttempts, UsernameTaken, verify_password(), test_hash_and_verify()
+Cohesion: 0.15
+Nodes (9): AuthError, hash_password(), _now(), _token_hash(), TooManyAttempts, UsernameTaken, UserStore, verify_password() (+1 more)
 
 ### Community 25 - "compilerOptions"
 Cohesion: 0.10
@@ -143,12 +178,16 @@ Nodes (24): auth(), backend(), client(), db(), db_path(), login_headers(), pytes
 Cohesion: 0.14
 Nodes (13): compilerOptions, allowImportingTsExtensions, lib, module, moduleDetection, moduleResolution, noEmit, skipLibCheck (+5 more)
 
+### Community 34 - "JsonNoteStore"
+Cohesion: 0.24
+Nodes (3): migrate(), NoteClassifier, JsonNoteStore
+
 ### Community 36 - "Smart Notes Assistant (Version 4)"
-Cohesion: 0.15
-Nodes (13): 10. Limitations, 11. Scaling plan, 1. Install, 2. Train the model (optional: a trained model is included), 3. Start the app and the API, 4. Load the 12 sample notes (N001–N012), 5. Using the app, 6. The `/classify` API (+5 more)
+Cohesion: 0.14
+Nodes (14): 10. Limitations, 11. Scaling plan, 1. Install, 2. Train the model (optional: a trained model is included), 3. Start the app and the API, 4. Load the 12 sample notes (N001–N012), 5. Using the app, 6. The `/classify` API (+6 more)
 
 ### Community 39 - "Version 2: what changed and why"
-Cohesion: 0.22
+Cohesion: 0.20
 Nodes (8): test_search_cache_never_returns_stale_results(), 1. SQLite instead of the JSON file, 3. Several server processes, 4. Search index cache, 5. Tests, Limitations of Version 2, Summary, Version 2: what changed and why
 
 ### Community 43 - "Requirement: Sign up and its validation"
@@ -160,8 +199,8 @@ Cohesion: 0.18
 Nodes (11): 1. PostgreSQL, 2. Several servers behind a load balancer, 3. Login rate limiting, 4. Users correct the model, and retraining is gated, 5. New web design, Limitations, Measured: `python benchmark_v4.py`, SQLite vs PostgreSQL with many writers (+3 more)
 
 ### Community 45 - "RESULTS"
-Cohesion: 0.22
-Nodes (9): An important property of the data, Dataset and training, Limitations, Metrics (validation dataset only), Notes that fit no category, RESULTS, Search evaluation, What I tried to fix, and whether it worked (+1 more)
+Cohesion: 0.15
+Nodes (13): An important property of the data, Dataset and training, Error analysis: final model (3 distinct mistakes), Error analysis: TF-IDF fallback (all 3 distinct mistakes), Fix 1: stop words and character n-grams (TF-IDF), Fix 2: sentence-embedding vectors instead of TF-IDF, Limitations, Metrics (validation dataset only) (+5 more)
 
 ### Community 47 - "Version 3: semantic search"
 Cohesion: 0.20
@@ -176,7 +215,7 @@ Cohesion: 0.29
 Nodes (7): 2️⃣ Requirement Validation Summary, Requirement: Light and dark theme, Requirement: Log out, Test TC012 Log out and return to the public landing page, Test TC013 Log out from the workspace, Test TC037 Toggle theme and keep the workspace usable, Test TC038 Remember the selected theme across the app
 
 ### Community 58 - "AI_WORKFLOW"
-Cohesion: 0.33
+Cohesion: 0.20
 Nodes (5): 1. Tools, 2. One delegated task, 3. Problems caught, and how each fix was checked, AI_WORKFLOW, Time spent
 
 ### Community 60 - "Requirement: Access control: the workspace needs a login"
@@ -208,22 +247,22 @@ Cohesion: 0.50
 Nodes (4): Requirement: Sign in, Test TC006 Signs in from the landing page and reaches the private workspace, Test TC008 Sign in and open the notes workspace, Test TC026 Reject invalid sign in credentials
 
 ## Knowledge Gaps
-- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `TestSprite AI Testing Report (MCP)` connect `asyncio` to `2️⃣ Requirement Validation Summary`?**
-  _High betweenness centrality (0.096) - this node is a cross-community bridge._
-- **Are the 16 inferred relationships involving `NoteClassifier` (e.g. with `2. One delegated task` and `lifespan()`) actually correct?**
-  _`NoteClassifier` has 16 INFERRED edges - model-reasoned connections that need verification._
+- **Why does `TestSprite AI Testing Report (MCP)` connect `TestSprite AI Testing Report (MCP)` to `asyncio`, `2️⃣ Requirement Validation Summary`?**
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+- **Are the 17 inferred relationships involving `NoteClassifier` (e.g. with `2. One delegated task` and `lifespan()`) actually correct?**
+  _`NoteClassifier` has 17 INFERRED edges - model-reasoned connections that need verification._
 - **Should `asyncio` be split into smaller, more focused modules?**
-  _Cohesion score 0.06720263863121007 - nodes in this community are weakly interconnected._
-- **Why does `2️⃣ Requirement Validation Summary` connect `2️⃣ Requirement Validation Summary` to `Requirement: Add and classify notes`, `asyncio`, `Requirement: Filter by category`, `Requirement: Fix a category and delete notes`, `Requirement: Sign in`, `Requirement: Sign up and its validation`, `Requirement: Search (keyword, meaning, no match, clearing)`, `Requirement: Access control: the workspace needs a login`, `Requirement: Profile panel`?**
-  _High betweenness centrality (0.093) - this node is a cross-community bridge._
-- **Should `NoteClassifier` be split into smaller, more focused modules?**
-  _Cohesion score 0.05754475703324808 - nodes in this community are weakly interconnected._
-- **Why does `NoteClassifier` connect `NoteClassifier` to `benchmark_v2.py`, `NoteClassifier`, `JsonNoteStore`, `app.py`, `benchmark_v4.py`, `re`, `test_notes.py`, `AI_WORKFLOW`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
-- **Should `app.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.05587808417997097 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07211646136618141 - nodes in this community are weakly interconnected._
+- **Why does `2️⃣ Requirement Validation Summary` connect `2️⃣ Requirement Validation Summary` to `Requirement: Add and classify notes`, `Requirement: Filter by category`, `Requirement: Fix a category and delete notes`, `Requirement: Sign in`, `Requirement: Sign up and its validation`, `TestSprite AI Testing Report (MCP)`, `Requirement: Search (keyword, meaning, no match, clearing)`, `Requirement: Access control: the workspace needs a login`, `Requirement: Profile panel`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+- **Should `test_version4.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.11666666666666667 - nodes in this community are weakly interconnected._
+- **Why does `NoteClassifier` connect `JsonNoteStore` to `NoteStore`, `benchmark_v2.py`, `test_version4.py`, `retrain.py`, `train.py`, `app.py`, `classifier.py`, `test_concurrency_and_migration.py`, `benchmark_v4.py`, `numpy`, `.load`, `.predict_proba`, `test_notes.py`, `AI_WORKFLOW`?**
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._
+- **Should `train.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.12648221343873517 - nodes in this community are weakly interconnected._

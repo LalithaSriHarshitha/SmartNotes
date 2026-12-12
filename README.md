@@ -1,6 +1,6 @@
 # Smart Notes Assistant (Version 4)
 
-> **This is the `version3` branch, which now also holds Version 4** (built on top of Version 3, without a new branch): PostgreSQL, several servers behind a load balancer, login rate limiting, and retraining from users' corrections. Version 3 added semantic search, Version 2 user accounts and SQLite. The assessment submission is Version 1 on the `main` branch. What changed and why, with measurements: [VERSION2.md](VERSION2.md), [VERSION3.md](VERSION3.md), [VERSION4.md](VERSION4.md).
+> **This is the final version (Version 4)**: PostgreSQL, several servers behind a load balancer, login rate limiting, retraining from users' corrections, and a new React web design. It builds on Version 3 (semantic search), Version 2 (user accounts and SQLite) and Version 1, the original assessment submission (the first commit, `82040db`; Version 2 alone is on the `version2` branch). What changed and why, with measurements: [VERSION2.md](VERSION2.md), [VERSION3.md](VERSION3.md), [VERSION4.md](VERSION4.md).
 
 Save short notes, have them **classified into Study / Money / Travel / Shopping by a model trained here**, flag notes the model is unsure about (e.g. "Call grandma this weekend"), and **search** them by keyword or meaning.
 
@@ -187,7 +187,7 @@ models/classifier.joblib  trained model (re-created by train.py)
 
 ## 11. Scaling plan
 
-| | Version 1 (`main`) | Version 2 | Version 3 | **Version 4 (this branch)** | Next |
+| | Version 1 | Version 2 | Version 3 | **Version 4 (current)** | Next |
 |---|---|---|---|---|---|
 | Storage | JSON file | SQLite, `user_id` per note | same, plus a vector per note | **PostgreSQL (or SQLite)** | managed PostgreSQL with replicas |
 | Users | none | accounts + login sessions | same | **+ login rate limiting** | password reset, HTTPS |

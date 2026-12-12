@@ -1,6 +1,6 @@
 # Version 3: semantic search
 
-Version 1 (branch `main`) is the assessment submission. Version 2 (branch `version2`) added accounts, SQLite and several processes. Version 3 (branch `version3`) changes **only search**: it now matches notes by meaning. The classifier, the Uncertain flag, `/classify`, accounts and storage are unchanged, so every number in RESULTS.md and VERSION2.md still applies.
+Version 1 (the first commit, `82040db`) is the original assessment submission. Version 2 (branch `version2`) added accounts, SQLite and several processes. Version 3 (commit `076d9f8`; `main` now holds the final Version 4) changes **only search**: it now matches notes by meaning. The classifier, the Uncertain flag, `/classify`, accounts and storage are unchanged, so every number in RESULTS.md and VERSION2.md still applies.
 
 ## The problem
 

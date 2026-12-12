@@ -1,6 +1,6 @@
 # Version 2: what changed and why
 
-Version 1 (branch `main`) is the assessment submission: one user, one process, notes in a JSON file. Version 2 (branch `version2`) is the next step of the scaling plan in the README: **10–100 users on one machine**. **The model, the uncertain flag and the search method are unchanged**, so every number in RESULTS.md still applies. The validation run through the Version 2 API gives the same 0.880 accuracy / 0.876 macro-F1 and the same 9/12 and 10/50 flag counts.
+Version 1 (the first commit, `82040db`) is the original assessment submission: one user, one process, notes in a JSON file. Version 2 (branch `version2`) is the next step of the scaling plan in the README: **10–100 users on one machine**. **The model, the uncertain flag and the search method are unchanged**, so every number in RESULTS.md still applies. The validation run through the Version 2 API gives the same 0.880 accuracy / 0.876 macro-F1 and the same 9/12 and 10/50 flag counts.
 
 ## Summary
 

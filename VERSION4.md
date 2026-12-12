@@ -1,6 +1,6 @@
 # Version 4: many servers, one database, and learning from users
 
-Version 1 (branch `main`) is the assessment submission. Version 2 added accounts and SQLite, and Version 3 added semantic search. Version 4 was built on top of Version 3, on the same `version3` branch, as you asked for no new branch. It takes the app from **one machine** to **several servers sharing one database**, and closes the loop from users back to the model:
+Version 1 (the first commit, `82040db`) is the original assessment submission. Version 2 added accounts and SQLite, and Version 3 added semantic search. Version 4 was built on top of Version 3 and is the final version, on the `main` branch. It takes the app from **one machine** to **several servers sharing one database**, and closes the loop from users back to the model:
 
 | | Version 3 | Version 4 | Why |
 |---|---|---|---|

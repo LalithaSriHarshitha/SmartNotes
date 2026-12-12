@@ -1,0 +1,1635 @@
+[
+  {
+    "id": "TC001",
+    "title": "Redirect unauthenticated visitors to sign in",
+    "description": "An unauthenticated visitor who opens the private workspace is redirected to the sign-in page.",
+    "category": "Sign in",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /app"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the sign-in page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC002",
+    "title": "Redirect unauthenticated visitors to sign in before entering the workspace",
+    "description": "An unauthenticated visitor who tries to open the private workspace is sent to sign in and can then access the notes app after authenticating.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /app"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the sign-in page is shown"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the private notes workspace is shown"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC003",
+    "title": "Signs up and lands in a private workspace with a new note",
+    "description": "A new user can create an account, be signed in automatically, and add a note that appears in the private workspace.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with a unique new username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the password with the same valid password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the registration form"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the note field with a new personal note"
+      },
+      {
+        "type": "action",
+        "description": "Add the note"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note appears in the private workspace"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note is saved privately for the signed-in user"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC004",
+    "title": "Create an account and enter the workspace",
+    "description": "A new user can register successfully and is signed in automatically into the notes workspace.",
+    "category": "Sign up",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with a unique username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password confirmation field with the same password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-up form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the notes workspace is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC005",
+    "title": "Sign up and add a classified note",
+    "description": "A new user can register, reach the private workspace, and save a note that appears with an assigned category.",
+    "category": "Add and classify a note",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in a valid username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-up form"
+      },
+      {
+        "type": "action",
+        "description": "Type a note about planning a trip into the note editor"
+      },
+      {
+        "type": "action",
+        "description": "Add the note"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the new note appears in the private workspace"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the new note shows a category badge"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC006",
+    "title": "Signs in from the landing page and reaches the private workspace",
+    "description": "A returning user can sign in from the public landing page and access the private notes workspace.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the sign-in link"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the user reaches the private notes workspace"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC007",
+    "title": "Persist a new note with predicted category",
+    "description": "A signed-in user can add a note and see it saved in the private workspace with a predicted category and uncertainty state.",
+    "category": "Core note workflow",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Add a note with content about an upcoming trip and packing plans"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the new note appears in the workspace"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note shows a predicted category and uncertainty state"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC008",
+    "title": "Sign in and open the notes workspace",
+    "description": "A returning user can sign in with valid credentials and reach the notes workspace.",
+    "category": "Sign in",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the notes workspace is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC009",
+    "title": "Redirects unauthenticated visitors away from the workspace",
+    "description": "An unauthenticated visitor who opens the private workspace is redirected to sign in before continuing.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /app"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the sign-in page is shown"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC010",
+    "title": "Redirect unauthenticated users to sign in before opening the workspace",
+    "description": "This verifies that attempting to open the private workspace without a session sends the user to sign in and allows access after successful login.",
+    "category": "Log out",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /app"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the sign-in page is displayed"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the private workspace is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC011",
+    "title": "Return to sign in after session loss",
+    "description": "A signed-in user who is no longer authenticated is redirected to sign in when opening the private workspace again.",
+    "category": "Sign in",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Log out of the account"
+      },
+      {
+        "type": "action",
+        "description": "Navigate to /app"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the sign-in page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC012",
+    "title": "Log out and return to the public landing page",
+    "description": "A signed-in user can log out and is returned to the public landing page.",
+    "category": "Secondary management flows",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Log out of the account"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the landing page is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC013",
+    "title": "Log out from the workspace",
+    "description": "This verifies that logging out ends the session and returns the user to the public landing page.",
+    "category": "Log out",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click log out"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the public landing page is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify access to the private workspace is no longer available"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC014",
+    "title": "Filter notes by category",
+    "description": "A signed-in user can filter notes to see only one category at a time and return to the full list.",
+    "category": "Core note workflow",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Filter notes to a single category"
+      },
+      {
+        "type": "action",
+        "description": "Clear the category filter"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the full notes list is displayed again"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC015",
+    "title": "Add a low-confidence note with an uncertain flag",
+    "description": "A signed-in user can save an ambiguous note and see it marked as uncertain.",
+    "category": "Add and classify a note",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Type an ambiguous note into the note editor"
+      },
+      {
+        "type": "action",
+        "description": "Add the note"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the new note appears in the list"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an uncertain flag is shown for the new note"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC016",
+    "title": "Searches notes by keyword and returns relevant matches",
+    "description": "A signed-in user can search notes by keyword and see matching notes returned in the workspace.",
+    "category": "Search notes",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click to load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Fill the search field with a keyword from an existing note"
+      },
+      {
+        "type": "action",
+        "description": "Run the search"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify matching notes are displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC017",
+    "title": "Search notes by meaning and clear the search",
+    "description": "A signed-in user can search notes by semantic meaning and then clear the search to restore the full list.",
+    "category": "Core note workflow",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Search for a note about travel plans"
+      },
+      {
+        "type": "action",
+        "description": "Clear the search query"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the full notes list is displayed again"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC018",
+    "title": "Searches notes by meaning and shows related results",
+    "description": "A signed-in user can search by semantic meaning and see relevant notes and possibly related notes.",
+    "category": "Search notes",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click to load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Fill the search field with a semantic query that matches an example note"
+      },
+      {
+        "type": "action",
+        "description": "Run the search"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify relevant notes are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify possibly related notes are displayed when available"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC019",
+    "title": "Correct a note category",
+    "description": "A signed-in user can fix a note’s category and see the corrected category state reflected in the list.",
+    "category": "Secondary management flows",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Add a note with content that should belong to a different category than the prediction"
+      },
+      {
+        "type": "action",
+        "description": "Open the note’s category correction control"
+      },
+      {
+        "type": "action",
+        "description": "Choose the correct category"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note shows the corrected category state"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC020",
+    "title": "Clears search to restore the full notes list",
+    "description": "A signed-in user can clear a search and return to the full notes list.",
+    "category": "Search notes",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click to load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Fill the search field with a keyword from an existing note"
+      },
+      {
+        "type": "action",
+        "description": "Run the search"
+      },
+      {
+        "type": "action",
+        "description": "Clear the search input"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the full notes list is displayed"
+      }
+    ],
+    "priority": "High"
+  },
+  {
+    "id": "TC021",
+    "title": "Load the starter example notes",
+    "description": "A signed-in user can populate the workspace with the built-in starter notes from an empty list.",
+    "category": "Load example notes",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the example notes"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the starter notes appear in the list"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the list is no longer empty"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC022",
+    "title": "Opens the profile panel and can log out back to the public landing page",
+    "description": "A signed-in user can review account details in the profile panel and log out to return to the public landing page.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Open the profile panel"
+      },
+      {
+        "type": "action",
+        "description": "Close the profile panel"
+      },
+      {
+        "type": "action",
+        "description": "Toggle the theme"
+      },
+      {
+        "type": "action",
+        "description": "Log out"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the public landing page is shown"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC023",
+    "title": "Corrects a note category and marks it as fixed",
+    "description": "A signed-in user can change a note’s predicted category and see the corrected badge in the list.",
+    "category": "Fix a note's category",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click to load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Open the category correction control for a note"
+      },
+      {
+        "type": "action",
+        "description": "Select a different category"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note badge updates to the corrected category"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note is marked as corrected"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC024",
+    "title": "Filter notes to uncertain items",
+    "description": "A signed-in user can isolate notes marked as uncertain after there is data to filter.",
+    "category": "Filter notes by category",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the example notes"
+      },
+      {
+        "type": "action",
+        "description": "Choose the uncertain filter"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify only uncertain notes are shown"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify at least one note remains visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC025",
+    "title": "Deletes a note from the workspace",
+    "description": "A signed-in user can delete a note and see it removed from the list.",
+    "category": "Delete a note",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click to load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Delete a note from the list"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the note is removed from the list"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC026",
+    "title": "Reject invalid sign in credentials",
+    "description": "A returning user sees an invalid credentials error when signing in with the wrong password.",
+    "category": "Sign in",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with a wrong password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an invalid credentials error is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC027",
+    "title": "Open profile details and then log out",
+    "description": "A signed-in user can view account details in the profile panel and return to the public landing page after logging out.",
+    "category": "Load example notes",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Open the profile panel"
+      },
+      {
+        "type": "action",
+        "description": "Close the profile panel"
+      },
+      {
+        "type": "action",
+        "description": "Log out"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the public landing page is shown"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify private workspace content is no longer visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC028",
+    "title": "Show password rule feedback while signing up",
+    "description": "A new user can see password rule guidance update as they enter a valid password during registration.",
+    "category": "Sign up",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with a unique username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with a valid password"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the password rule checklist shows the requirements as satisfied"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password confirmation field with the same password"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the create account action is enabled"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC029",
+    "title": "Open the profile panel and view account details",
+    "description": "This verifies that a signed-in user can open their profile panel and see their join date and note counts by category.",
+    "category": "Profile",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click the user name in the header"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify profile details are displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify note counts by category are displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC030",
+    "title": "Open and close the profile panel",
+    "description": "A signed-in user can open the profile panel to review account details and close it again.",
+    "category": "Secondary management flows",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Open the profile panel"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the profile panel is displayed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify join date and per-category counts are shown"
+      },
+      {
+        "type": "action",
+        "description": "Close the profile panel"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC031",
+    "title": "Return from a filtered view to the full list",
+    "description": "A signed-in user can switch back to the complete notes list after applying a filter.",
+    "category": "Filter notes by category",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the example notes"
+      },
+      {
+        "type": "action",
+        "description": "Choose the shopping filter"
+      },
+      {
+        "type": "action",
+        "description": "Choose the all filter"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the full notes list is shown again"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC032",
+    "title": "Reject a duplicate username during sign up",
+    "description": "A new user sees an account creation error when trying to register with a username that already exists.",
+    "category": "Sign up",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with a username that already exists"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password confirmation field with the same password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-up form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an account creation error is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC033",
+    "title": "Clear a search to restore the full list",
+    "description": "A signed-in user can remove a search query and return to the complete notes list.",
+    "category": "Add and classify a note",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the example notes"
+      },
+      {
+        "type": "action",
+        "description": "Enter a search query that matches notes"
+      },
+      {
+        "type": "action",
+        "description": "Clear the search field"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the full notes list is shown again"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC034",
+    "title": "Reject a password confirmation mismatch during sign up",
+    "description": "A new user cannot create an account when the password confirmation does not match the password.",
+    "category": "Sign up",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with a unique username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password confirmation field with a different valid password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-up form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a password mismatch validation message is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC035",
+    "title": "Shows a no-match message when search finds nothing",
+    "description": "A signed-in user sees a no-match message when a search query has no close matches.",
+    "category": "Search notes",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click to load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Fill the search field with a unique nonsense query"
+      },
+      {
+        "type": "action",
+        "description": "Run the search"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a no-match message is displayed"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC036",
+    "title": "Close the profile panel and return to the workspace",
+    "description": "This verifies that the profile panel can be dismissed and the notes workspace remains available.",
+    "category": "Profile",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Click the user name in the header"
+      },
+      {
+        "type": "action",
+        "description": "Close the profile panel"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the profile panel is closed"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the notes workspace is visible"
+      }
+    ],
+    "priority": "Medium"
+  },
+  {
+    "id": "TC037",
+    "title": "Toggle theme and keep the workspace usable",
+    "description": "A signed-in user can change the theme and continue using the workspace normally.",
+    "category": "Secondary management flows",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Toggle the theme setting"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the theme setting changes state"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the notes workspace remains visible"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC038",
+    "title": "Remember the selected theme across the app",
+    "description": "This verifies that a user can toggle the theme and see the preference persist when moving between public and signed-in views.",
+    "category": "Theme toggle",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Toggle the theme"
+      },
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Toggle the theme"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the chosen theme is applied in the workspace"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the theme preference remains consistent after sign-in"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC039",
+    "title": "Sign up from the landing page",
+    "description": "A visitor can choose to sign up from the landing page and reach the registration page.",
+    "category": "Landing page",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /"
+      },
+      {
+        "type": "action",
+        "description": "Click the link to sign up"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the registration page is displayed"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC040",
+    "title": "Register with password rule validation",
+    "description": "A visitor sees password rule feedback during registration and can only proceed after meeting the required rules.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in a valid username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in a password that violates the password rules"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the password"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify password validation feedback is visible"
+      },
+      {
+        "type": "action",
+        "description": "Replace it with a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-up form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the private workspace is shown after successful registration"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC041",
+    "title": "Register with mismatched passwords",
+    "description": "A visitor cannot create an account when the password confirmation does not match.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in a valid username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in a valid password"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the password with a different value"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-up form"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a password mismatch error is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the private workspace is not shown"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC042",
+    "title": "Shows validation feedback for invalid registration inputs",
+    "description": "A visitor sees registration validation feedback when the username or password rules are not satisfied.",
+    "category": "Authentication and session gatekeeping",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /register"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with an invalid username"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with an invalid password"
+      },
+      {
+        "type": "action",
+        "description": "Confirm the password with a different value"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify registration validation feedback is displayed"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC043",
+    "title": "Block empty note submission",
+    "description": "A signed-in user cannot submit an empty note and the add action remains unavailable until content is entered.",
+    "category": "Validation and error paths",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Attempt to add an empty note"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify the add note action remains disabled"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC044",
+    "title": "Show a no-match state for search",
+    "description": "A signed-in user sees a no-match message when a search query does not match any notes.",
+    "category": "Validation and error paths",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the username field with {{LOGIN_USER}}"
+      },
+      {
+        "type": "action",
+        "description": "Fill in the password field with {{LOGIN_PASSWORD}}"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the starter example notes"
+      },
+      {
+        "type": "action",
+        "description": "Search for a term that does not match any note"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify a no-match message is visible"
+      }
+    ],
+    "priority": "Low"
+  },
+  {
+    "id": "TC045",
+    "title": "Search with no matching notes",
+    "description": "A signed-in user sees an empty-state message when a search query matches nothing.",
+    "category": "Add and classify a note",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Fill in valid credentials for the user"
+      },
+      {
+        "type": "action",
+        "description": "Submit the sign-in form"
+      },
+      {
+        "type": "action",
+        "description": "Load the example notes"
+      },
+      {
+        "type": "action",
+        "description": "Enter a search query that matches no notes"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify an empty-state message is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify no notes are shown in the search results"
+      }
+    ],
+    "priority": "Low"
+  }
+]

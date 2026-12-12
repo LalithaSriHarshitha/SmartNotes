@@ -22,6 +22,11 @@ services:
       # is kept with the build, so starting the server needs no download.
       - key: SMART_NOTES_EMBEDDER
         value: onnx
+      # Set explicitly (not just left out): a Blueprint sync does not delete a
+      # variable removed from this file, so the old "hybrid" value stayed on the
+      # service and switched the embedding model off. Any value but "hybrid" works.
+      - key: SMART_NOTES_SEARCH
+        value: semantic
       - key: HF_HOME
         value: /opt/render/project/src/.hf-cache
       # Render's proxy sends the visitor's address in X-Forwarded-For; use it for

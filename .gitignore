@@ -12,3 +12,4 @@ reports/retrain.json
 models/classifier.previous.joblib
 testsprite_tests/tmp/
 testsprite_tests/tmp/config.json
+graphify-out/cache/

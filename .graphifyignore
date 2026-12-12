@@ -1,0 +1,4 @@
+# Built web page: minified bundles, generated from frontend/src
+static/assets/
+# Lock file, no code structure
+frontend/package-lock.json

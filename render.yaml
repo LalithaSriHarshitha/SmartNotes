@@ -1,0 +1,34 @@
+# Render Blueprint: one free web service + one free PostgreSQL database.
+# In the Render dashboard: New > Blueprint, pick this repository, Apply.
+services:
+  - type: web
+    name: smart-notes-assistant
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      # Accounts and notes in the Render PostgreSQL database below.
+      - key: SMART_NOTES_DATABASE_URL
+        fromDatabase:
+          name: smart-notes-db
+          property: connectionString
+      # Semantic search needs PyTorch, which does not fit in 512 MB: use hybrid search.
+      - key: SMART_NOTES_SEARCH
+        value: hybrid
+      # Render's proxy sends the visitor's address in X-Forwarded-For; use it for
+      # login rate limiting, otherwise every visitor shares the proxy's address.
+      - key: SMART_NOTES_TRUST_PROXY
+        value: "1"
+      - key: SMART_NOTES_INSTANCE
+        value: render
+
+databases:
+  - name: smart-notes-db
+    plan: free
+    databaseName: smartnotes
+    user: smartnotes

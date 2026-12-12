@@ -1,0 +1,13 @@
+# Packages for the Render deployment (render.yaml).
+# Same versions as requirements.txt, without PyTorch / sentence-transformers
+# (semantic search is switched off there: SMART_NOTES_SEARCH=hybrid, to fit the
+# free plan's 512 MB of memory) and without the test tools.
+scikit-learn==1.9.1
+numpy==2.4.6
+pandas==3.0.6
+joblib==1.6.0
+fastapi==0.162.0
+uvicorn==0.54.0
+pydantic==2.14.3
+psycopg[binary]==3.3.10
+psycopg-pool==3.3.4

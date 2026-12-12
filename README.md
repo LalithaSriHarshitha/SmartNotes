@@ -52,6 +52,15 @@ The web page is built with React from `frontend/` (see [Version 4 web design](VE
 
 `run.py` starts uvicorn on a socket that accepts both IPv4 and IPv6. With plain `uvicorn app:app` on Windows, every request to `localhost` was delayed about 2 seconds (see AI_WORKFLOW.md). `uvicorn app:app --port 8000` still works if you use `http://127.0.0.1:8000`.
 
+### Deploy on Render
+
+`render.yaml` sets up a free Render web service and a free Render PostgreSQL database for accounts and notes. In the Render dashboard choose **New > Blueprint**, connect this GitHub repository and click **Apply**. Render installs `requirements-render.txt` and starts `uvicorn app:app` on its port. Each push to `main` redeploys.
+
+Differences from running it locally:
+- **Search is hybrid (keyword) search, not semantic search.** PyTorch and the embedding model need more than the free plan's 512 MB of memory, so they are left out (`SMART_NOTES_SEARCH=hybrid`). A search finds notes that share words with it; "exam" does not find "Python test".
+- **The free service sleeps after 15 minutes without visits**, so the first visit after that takes about a minute.
+- **Render's free databases expire 30 days after they are created** unless upgraded to a paid plan.
+
 ## 4. Load the 12 sample notes (N001–N012)
 
 Either click **"Add 12 example notes"** (or "Add the example notes" under the list) in the web app (while logged in), or run (with or without the server running):

@@ -227,6 +227,15 @@ def correct_note(note_id: str, c: Correction, user: dict = Depends(current_user)
     return note
 
 
+@app.put("/api/notes/{note_id}")
+def edit_note(note_id: str, note: NoteIn, user: dict = Depends(current_user)):
+    """Replace a note's text; the note keeps its ID and is classified again."""
+    edited = state["notes"].edit(user["id"], note_id, note.text, state["model"])
+    if edited is None:
+        raise HTTPException(404, f"note {note_id} not found")
+    return edited
+
+
 @app.delete("/api/notes/{note_id}")
 def delete_note(note_id: str, user: dict = Depends(current_user)):
     if not state["notes"].delete(user["id"], note_id):

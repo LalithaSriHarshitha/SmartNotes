@@ -140,6 +140,27 @@ class NoteStore:
                 (category, user_id, note_id)).rowcount
         return self.get(user_id, note_id) if changed else None
 
+    def edit(self, user_id: int, note_id: str, text: str, model: NoteClassifier) -> dict | None:
+        """Replace a note's text. The note keeps its ID, source and created_at;
+        everything that came from the old text is recomputed: category,
+        uncertain flag, confidence and the search embedding (otherwise semantic
+        search would still match the old words). A category correction was a
+        judgement about the old text, so it is dropped: the note is shown with
+        the model's new guess, and retrain.py will not pair the new text with
+        a label the user chose for different words."""
+        text = text.strip()
+        if not text:
+            raise ValueError("Note text is empty.")
+        prediction = make_note(note_id, text, model, "")  # classify and embed outside the write lock
+        embedding = self._embed([text])[0]
+        with self.db.transaction() as con:
+            changed = con.execute(
+                "UPDATE notes SET text = ?, category = ?, uncertain = ?, confidence = ?, embedding = ?, "
+                "corrected = 0, predicted_category = NULL WHERE user_id = ? AND id = ?",
+                (text, prediction["category"], int(prediction["uncertain"]), prediction["confidence"],
+                 embedding, user_id, note_id)).rowcount
+        return self.get(user_id, note_id) if changed else None
+
     def corrections(self) -> list[dict]:
         """Every user's corrections, for retrain.py: text, the user's category
         and what the model had predicted."""

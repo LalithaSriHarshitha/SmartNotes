@@ -94,6 +94,8 @@ export const api = {
   addNote: (text: string) => request<Note>("POST", "/api/notes", { text }),
   correct: (id: string, category: Category) =>
     request<Note>("PATCH", `/api/notes/${encodeURIComponent(id)}`, { category }),
+  editNote: (id: string, text: string) =>
+    request<Note>("PUT", `/api/notes/${encodeURIComponent(id)}`, { text }),
   deleteNote: (id: string) => request("DELETE", `/api/notes/${encodeURIComponent(id)}`),
   loadStarter: () => request<{ added: number; total: number }>("POST", "/api/notes/load-starter"),
   search: (q: string) => request<SearchResult>("GET", `/api/search?q=${encodeURIComponent(q)}`),

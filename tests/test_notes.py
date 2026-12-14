@@ -26,6 +26,30 @@ def test_add_and_reload_through_api(client, auth):
     assert note in client.get("/api/notes", headers=auth).json()
 
 
+def test_edited_note_is_reclassified_kept_after_restart_and_searchable(client, auth):
+    from app import app
+    from fastapi.testclient import TestClient
+    note = client.post("/api/notes", json={"text": "Flight to Delhi is booked for Monday morning."},
+                       headers=auth).json()
+    assert note["category"] == "Travel" and note["uncertain"] is False
+    client.patch(f"/api/notes/{note['id']}", json={"category": "Money"}, headers=auth)  # a correction...
+
+    new_text = "Call grandma this weekend."  # matches no category well -> uncertain
+    r = client.put(f"/api/notes/{note['id']}", json={"text": new_text}, headers=auth)
+    assert r.status_code == 200, r.text
+    expected = client.post("/classify", json={"text": new_text}).json()
+    edited = r.json()
+    assert edited["id"] == note["id"] and edited["text"] == new_text
+    assert edited["category"] == expected["category"] and edited["uncertain"] is expected["uncertain"] is True
+    assert edited["corrected"] is False  # ...about the old text is dropped
+    assert client.put("/api/notes/U9999", json={"text": new_text}, headers=auth).status_code == 404
+
+    with TestClient(app) as restarted:  # startup runs again and reopens the database
+        assert restarted.get("/api/notes", headers=auth).json() == [edited]
+        found = restarted.get("/api/search", params={"q": new_text}, headers=auth).json()
+        assert note["id"] in [n["id"] for n in found["results"]]
+
+
 def test_empty_note_is_rejected(client, auth):
     assert client.post("/api/notes", json={"text": "  "}, headers=auth).status_code == 422
     assert client.get("/api/notes", headers=auth).json() == []

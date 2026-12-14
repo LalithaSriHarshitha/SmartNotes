@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { LogOut, Moon, NotebookPen, Plus, Search, Sun, Trash2, UserRound, X } from "lucide-react";
+import { LogOut, Moon, NotebookPen, Pencil, Plus, Search, Sun, Trash2, UserRound, X } from "lucide-react";
 
 import { CategoryBadge } from "@/components/category-badge";
 import { Logo } from "@/components/logo";
@@ -32,11 +32,13 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 function NoteRow({
   note,
   onCorrect,
+  onEdit,
   onDelete,
   showScore,
 }: {
   note: Note;
   onCorrect?: (n: Note, c: Category) => void;
+  onEdit?: (n: Note) => void;
   onDelete?: (n: Note) => void;
   showScore?: boolean;
 }) {
@@ -89,6 +91,16 @@ function NoteRow({
               </option>
             ))}
           </select>
+        )}
+        {onEdit && (
+          <button
+            onClick={() => onEdit(note)}
+            className="text-muted-foreground hover:text-foreground hover:bg-muted rounded-md p-1.5"
+            aria-label="Edit note"
+            title="Edit note"
+          >
+            <Pencil className="size-3.5" />
+          </button>
         )}
         {onDelete && (
           <button
@@ -235,6 +247,19 @@ export default function NotesApp() {
     try {
       await api.correct(n.id, c);
       setMessage({ kind: "ok", text: `Moved to ${c}. Thanks, this correction is saved for retraining.` });
+      if (search) setSearch(await api.search(search.query));
+      await refresh();
+    } catch (err) {
+      handle(err);
+    }
+  }
+
+  async function edit(n: Note) {
+    const text = prompt("Edit note", n.text);
+    if (text === null || !text.trim() || text.trim() === n.text) return;
+    try {
+      const e = await api.editNote(n.id, text);
+      setMessage({ kind: "ok", text: `Saved. Classified again as ${e.category}${e.uncertain ? " (uncertain)" : ""}.` });
       if (search) setSearch(await api.search(search.query));
       await refresh();
     } catch (err) {
@@ -410,7 +435,7 @@ export default function NotesApp() {
               {search.message && <p className="text-muted-foreground mb-3 text-xs">{search.message}</p>}
               <ul className="flex flex-col gap-2">
                 {search.results.map((n) => (
-                  <NoteRow key={n.id} note={n} showScore onCorrect={correct} onDelete={remove} />
+                  <NoteRow key={n.id} note={n} showScore onCorrect={correct} onEdit={edit} onDelete={remove} />
                 ))}
               </ul>
               {search.related.length > 0 && (
@@ -420,7 +445,7 @@ export default function NotesApp() {
                   </p>
                   <ul className="flex flex-col gap-2 opacity-80">
                     {search.related.map((n) => (
-                      <NoteRow key={n.id} note={n} showScore onCorrect={correct} onDelete={remove} />
+                      <NoteRow key={n.id} note={n} showScore onCorrect={correct} onEdit={edit} onDelete={remove} />
                     ))}
                   </ul>
                 </>
@@ -463,7 +488,7 @@ export default function NotesApp() {
               <ul className="flex flex-col gap-2">
                 <AnimatePresence initial={false}>
                   {notes.map((n) => (
-                    <NoteRow key={n.id} note={n} onCorrect={correct} onDelete={remove} />
+                    <NoteRow key={n.id} note={n} onCorrect={correct} onEdit={edit} onDelete={remove} />
                   ))}
                 </AnimatePresence>
               </ul>
